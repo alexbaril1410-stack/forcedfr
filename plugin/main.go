@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -80,7 +79,6 @@ func main() {
 	cfg := loadConfig()
 	if err := validateConfig(cfg); err != nil {
 		log.Printf("configuration incomplete: %v", err)
-		// Keep the process alive so the owner can correct settings without a crash loop.
 	} else {
 		log.Printf("configuration loaded: %d approved download volume(s)", len(cfg.downloadDirs))
 	}
@@ -94,7 +92,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 
-	log.Printf("Forced Detect started; monitoring is not enabled until the integration layer is implemented")
+	state := newEventState(cfg.dataDir)
+	if err := state.load(); err != nil {
+		log.Printf("could not load event checkpoint: %v", err)
+	}
+	go readPluginEvents(ctx, os.Stdin, state)
+
+	log.Printf("Forced Detect started; HolyArrs event stream connected to stdin")
 	ticker := time.NewTicker(cfg.pollInterval)
 	defer ticker.Stop()
 
@@ -104,8 +108,9 @@ func main() {
 			log.Print("stopping")
 			return
 		case <-ticker.C:
-			// The next milestone adds HolyArrs hook polling, qBittorrent
-			// reconciliation and partial-file inspection.
+			// Periodic reconciliation with HolyArrs and qBittorrent is added
+			// in the next integration milestone. It is required because event
+			// delivery is at-most-once and can report a missed-event marker.
 		}
 	}
 }
