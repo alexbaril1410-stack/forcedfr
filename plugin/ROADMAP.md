@@ -26,14 +26,19 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Prévoir jusqu'à dix volumes autorisés en lecture seule.
 - [x] Ajouter les réglages qBittorrent avec mot de passe de type secret.
 - [ ] Remplacer l'adresse de support provisoire avant publication.
-- [ ] Exécuter gofmt, go vet, go test et les compilations Linux ciblées.
+- [x] Vérifier gofmt, go vet, go test et les compilations Linux amd64, arm64 et arm/v7 sur le socle initial.
+- [ ] Remplacer l'adresse de support provisoire avant publication.
 
 ### Lot 1 — Contrat HolyArrs
+- [x] Déclarer les événements de cycle de vie des téléchargements dans le manifeste.
+- [x] Lire le flux d'événements HolyArrs transmis sur l'entrée standard.
+- [x] Persister le dernier identifiant d'événement traité et ignorer les doublons.
+- [x] Reconnaître le signal indiquant que des événements ont été manqués.
+- [ ] Vérifier la structure utile de `download.grab` et corréler l'événement au téléchargement HolyArrs.
 - [ ] Vérifier les variables d'environnement, le jeton et l'adresse API fournis au plugin.
 - [ ] Implémenter le client HTTP HolyArrs avec authentification Bearer et délais d'attente.
 - [ ] Implémenter la lecture des téléchargements et de leurs détails.
-- [ ] Vérifier le format réel de l'événement de téléchargement et son mécanisme de long-poll.
-- [ ] Ajouter la réconciliation périodique et la persistance des identifiants déjà traités.
+- [ ] Ajouter la réconciliation périodique après redémarrage ou perte d'événements.
 - [ ] Tester les cas de redémarrage et d'événements manqués.
 
 ### Lot 2 — Connexion qBittorrent
@@ -94,4 +99,4 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 
 ## État actuel
 
-Le lot 0 est amorcé. Le code présent est un squelette de démarrage et de lecture des paramètres : il ne surveille pas encore HolyArrs et ne pilote pas encore qBittorrent. Aucun usage en production avant validation des lots d'intégration et de sécurité.
+Le socle initial et la réception des événements HolyArrs sont en place. Le plugin lit les événements `download.*` sur son entrée standard, conserve un point de reprise et signale les pertes d'événements. Il ne communique pas encore avec l'API HolyArrs ni avec qBittorrent : aucune surveillance effective ou action sur les torrents n'est encore réalisée. Aucun usage en production avant validation des lots d'intégration et de sécurité.
