@@ -34,8 +34,9 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Persister le dernier identifiant d'événement traité et ignorer les doublons.
 - [x] Reconnaître le signal indiquant que des événements ont été manqués.
 - [ ] Vérifier la structure utile de `download.grab` et corréler l'événement au téléchargement HolyArrs.
-- [ ] Vérifier les variables d'environnement, le jeton et l'adresse API fournis au plugin.
-- [ ] Implémenter le client HTTP HolyArrs avec authentification Bearer et délais d'attente.
+- [x] Vérifier les variables d’environnement officielles `HOLYARRS_PLUGIN_TARGET` et `HOLYARRS_PLUGIN_TOKEN` (adresse locale et jeton Bearer renouvelé à chaque démarrage).
+- [x] Implémenter le socle du client HTTP HolyArrs avec authentification Bearer, délai maximal et limite de taille de réponse.
+- [ ] Décoder précisément la réponse de `/api/v1/downloads/view` et relier sans ambiguïté les événements `download.grab` aux téléchargements.
 - [ ] Implémenter la lecture des téléchargements et de leurs détails.
 - [ ] Ajouter la réconciliation périodique après redémarrage ou perte d'événements.
 - [ ] Tester les cas de redémarrage et d'événements manqués.
@@ -98,4 +99,4 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 
 ## État actuel
 
-Le socle initial et la réception des événements HolyArrs sont en place. Le plugin lit les événements `download.*` sur son entrée standard, conserve un point de reprise et signale les pertes d'événements. Il ne communique pas encore avec l'API HolyArrs ni avec qBittorrent : aucune surveillance effective ou action sur les torrents n'est encore réalisée. Aucun usage en production avant validation des lots d'intégration et de sécurité.
+Le socle initial, la réception des événements et le client HTTP HolyArrs sont en place. Le plugin lit les événements `download.*` sur son entrée standard, conserve un point de reprise et signale les pertes d'événements. Il ne communique pas encore avec l'API HolyArrs ni avec qBittorrent : aucune surveillance effective ou action sur les torrents n'est encore réalisée. Aucun usage en production avant validation des lots d'intégration et de sécurité.
