@@ -15,6 +15,8 @@ import (
 const maxDownloadVolumes = 10
 
 type config struct {
+	holyArrsTarget string
+	holyArrsToken  string
 	dataDir        string
 	downloadDirs   []string
 	qBittorrentURL string
@@ -32,6 +34,8 @@ func loadConfig() config {
 	}
 
 	cfg := config{
+		holyArrsTarget: strings.TrimRight(strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_TARGET")), "/"),
+		holyArrsToken:  strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_TOKEN")),
 		dataDir:        os.Getenv("HOLYARRS_PLUGIN_DATA"),
 		qBittorrentURL: strings.TrimRight(strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_QBITTORRENT_URL")), "/"),
 		username:       os.Getenv("HOLYARRS_PLUGIN_SETTING_QBITTORRENT_USERNAME"),
@@ -52,6 +56,9 @@ func loadConfig() config {
 }
 
 func validateConfig(cfg config) error {
+	if cfg.holyArrsTarget == "" || cfg.holyArrsToken == "" {
+		return fmt.Errorf("HolyArrs API target or plugin token is missing")
+	}
 	if cfg.dataDir == "" {
 		return fmt.Errorf("HOLYARRS_PLUGIN_DATA is missing")
 	}
@@ -81,7 +88,7 @@ func main() {
 	if err := validateConfig(cfg); err != nil {
 		log.Printf("configuration incomplete: %v", err)
 	} else {
-		log.Printf("configuration loaded: %d approved download volume(s)", len(cfg.downloadDirs))
+		log.Printf("configuration loaded: %d approved download volume(s); HolyArrs API credentials injected", len(cfg.downloadDirs))
 	}
 
 	if cfg.dataDir != "" {
@@ -92,6 +99,14 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
+
+	api, apiErr := newHolyArrsClient(cfg.holyArrsTarget, cfg.holyArrsToken)
+	if apiErr != nil {
+		log.Printf("HolyArrs API client unavailable: %v", apiErr)
+	} else {
+		log.Print("HolyArrs API client configured")
+	}
+	_ = api // Used by the download reconciliation milestone.
 
 	state := newEventState(cfg.dataDir)
 	if err := state.load(); err != nil {
