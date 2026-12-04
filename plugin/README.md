@@ -4,11 +4,11 @@ Plugin HolyArrs destiné à contrôler les pistes audio et les sous-titres d'une
 
 ## État actuel
 
-Cette branche contient le socle initial du plugin Go et son manifeste. **La surveillance, le pilotage qBittorrent et l'analyse des fichiers partiels ne sont pas encore implémentés.** Le plugin ne doit pas être utilisé en production à ce stade.
+Cette branche contient le socle initial du plugin Go, son manifeste et la réception des événements de téléchargement HolyArrs avec point de reprise persistant. **La communication avec l'API HolyArrs, le pilotage qBittorrent et l'analyse des fichiers partiels ne sont pas encore implémentés.** Le plugin ne doit pas être utilisé en production à ce stade.
 
 ## Configuration prévue
 
-- Un ou plusieurs volumes de téléchargement qBittorrent, autorisés en lecture seule dans les permissions du plugin.
+- Jusqu'à dix volumes de téléchargement qBittorrent, autorisés en lecture seule dans les permissions du plugin.
 - Adresse de l'interface Web qBittorrent.
 - Identifiant et mot de passe qBittorrent, enregistrés dans les réglages sécurisés de HolyArrs.
 - Hôte qBittorrent ajouté à la liste des hôtes autorisés par HolyArrs.
@@ -16,6 +16,8 @@ Cette branche contient le socle initial du plugin Go et son manifeste. **La surv
 Le chemin choisi dans les permissions doit correspondre à un chemin réellement visible depuis l'environnement du plugin. Si les chemins qBittorrent et HolyArrs diffèrent, une correspondance sera nécessaire.
 
 ## Décisions d'architecture
+
+- Les événements `download.*` sont reçus sur l'entrée standard du processus (et non par un serveur ou un long-poll du plugin). Le dernier identifiant traité est conservé dans le dossier de données.
 
 - Go pur, sans cgo ni exécutable externe.
 - Événements HolyArrs complétés par une réconciliation périodique.
