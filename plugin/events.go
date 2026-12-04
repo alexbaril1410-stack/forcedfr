@@ -1,0 +1,157 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+)
+
+type pluginEvent struct {
+	Event    string          `json:"event"`
+	ID       int64           `json:"id"`
+	Delivery string          `json:"delivery"`
+	At       time.Time       `json:"at"`
+	Payload  json.RawMessage `json:"payload"`
+}
+
+type missedPayload struct {
+	After int64 `json:"after"`
+}
+
+type eventState struct {
+	mu      sync.Mutex
+	dataDir string
+	lastID  int64
+}
+
+func newEventState(dataDir string) *eventState {
+	return &eventState{dataDir: dataDir}
+}
+
+func (s *eventState) load() error {
+	if s.dataDir == "" {
+		return errors.New("plugin data directory is not configured")
+	}
+	raw, err := os.ReadFile(filepath.Join(s.dataDir, "event-checkpoint.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var saved struct {
+		LastID int64 `json:"last_id"`
+	}
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		return fmt.Errorf("decode event checkpoint: %w", err)
+	}
+	s.mu.Lock()
+	s.lastID = saved.LastID
+	s.mu.Unlock()
+	return nil
+}
+
+func (s *eventState) last() int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lastID
+}
+
+func (s *eventState) commit(id int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id <= s.lastID {
+		return nil
+	}
+	if s.dataDir == "" {
+		return errors.New("plugin data directory is not configured")
+	}
+	body, err := json.Marshal(struct {
+		LastID int64 `json:"last_id"`
+	}{LastID: id})
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(s.dataDir, "event-checkpoint.json.tmp")
+	dst := filepath.Join(s.dataDir, "event-checkpoint.json")
+	if err := os.WriteFile(tmp, body, 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	s.lastID = id
+	return nil
+}
+
+func readPluginEvents(ctx context.Context, input io.Reader, state *eventState) {
+	scanner := bufio.NewScanner(input)
+	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
+
+	for scanner.Scan() {
+		select {
+		case <-ctx.Done():
+			return
+		default:
+		}
+
+		var ev pluginEvent
+		if err := json.Unmarshal(scanner.Bytes(), &ev); err != nil {
+			log.Printf("ignoring malformed HolyArrs event: %v", err)
+			continue
+		}
+		if ev.Event == "missed" {
+			var p missedPayload
+			if err := json.Unmarshal(ev.Payload, &p); err == nil {
+				log.Printf("HolyArrs reports missed events after id %d; a full reconciliation is required", p.After)
+			} else {
+				log.Printf("HolyArrs reports missed events; a full reconciliation is required")
+			}
+			continue
+		}
+		if ev.ID <= 0 || ev.Event == "" {
+			log.Printf("ignoring HolyArrs event with missing id or event name")
+			continue
+		}
+		if ev.ID <= state.last() {
+			continue
+		}
+
+		if err := handlePluginEvent(ev); err != nil {
+			log.Printf("event %d (%s) was not acknowledged: %v", ev.ID, ev.Event, err)
+			continue
+		}
+		if err := state.commit(ev.ID); err != nil {
+			log.Printf("could not persist event checkpoint %d: %v", ev.ID, err)
+		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		log.Printf("HolyArrs event stream ended with an error: %v", err)
+	} else {
+		log.Print("HolyArrs event stream closed")
+	}
+}
+
+func handlePluginEvent(ev pluginEvent) error {
+	switch ev.Event {
+	case "download.grab":
+		// The next milestone resolves the download record through the HolyArrs API
+		// and associates it with the matching qBittorrent torrent.
+		log.Printf("new download event received (event id %d)", ev.ID)
+	case "download.done", "download.failed", "download.rejected", "download.vanished":
+		log.Printf("download lifecycle event received: %s (event id %d)", ev.Event, ev.ID)
+	default:
+		return fmt.Errorf("unsupported event %q", ev.Event)
+	}
+	return nil
+}
