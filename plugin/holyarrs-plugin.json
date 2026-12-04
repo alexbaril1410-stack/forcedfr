@@ -93,6 +93,13 @@
       "downloads.clients.control",
       "downloads.change",
       "downloads.delete"
+    ],
+    "events": [
+      "download.grab",
+      "download.done",
+      "download.failed",
+      "download.rejected",
+      "download.vanished"
     ]
   },
   "settings": [
