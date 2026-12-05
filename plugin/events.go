@@ -95,7 +95,7 @@ func (s *eventState) commit(id int64) error {
 
 func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient, qbit *qBittorrentClient, pending *pendingGrabStore, paths *downloadPathResolver) {
 	scanner := bufio.NewScanner(input)
-	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
+	scanner.Buffer(make([]byte, 64*1024), 8*1024*1024)
 
 	for scanner.Scan() {
 		select {
