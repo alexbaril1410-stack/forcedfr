@@ -37,16 +37,16 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Vérifier les variables d’environnement officielles `HOLYARRS_PLUGIN_TARGET` et `HOLYARRS_PLUGIN_TOKEN` (adresse locale et jeton Bearer renouvelé à chaque démarrage).
 - [x] Implémenter le socle du client HTTP HolyArrs avec authentification Bearer, délai maximal et limite de taille de réponse.
 - [x] Décoder la réponse de `/api/v1/downloads/view` et lire les lignes de téléchargements actives.
-- [ ] Corréler `download.grab` à une ligne active par titre et, pour les séries, par identifiants de Slots ; refuser les correspondances multiples (code et tests ajoutés, exécution à confirmer).
-- [ ] Ajouter une première réconciliation périodique de la liste des téléchargements actifs et une file persistante de reprises `download.grab` (code et tests ajoutés, exécution à confirmer).
+- [x] Corréler `download.grab` à une ligne active par titre et, pour les séries, par identifiants de Slots ; refuser les correspondances multiples (tests CI réussis).
+- [x] Ajouter une première réconciliation périodique de la liste des téléchargements actifs et une file persistante de reprises `download.grab` (tests CI réussis ; reconstruction complète des événements perdus encore à faire).
 - [ ] Tester les cas de redémarrage et d'événements manqués ; les événements `download.grab` en erreur temporaire sont maintenant conservés sur disque et réessayés périodiquement.
 
 ### Lot 2 — Connexion qBittorrent
-- [ ] Implémenter l'authentification Web API et la gestion de session/cookie (code et test d'intégration simulé ajoutés, exécution à confirmer).
-- [ ] Lire la version de qBittorrent et retrouver un torrent par son empreinte (code et test simulé ajoutés, exécution à confirmer).
+- [x] Implémenter l'authentification Web API et la gestion de session/cookie (test simulé et CI réussis).
+- [x] Lire la version de qBittorrent et retrouver un torrent par son empreinte (test simulé et CI réussis).
 - [ ] Vérifier les capacités disponibles selon la version installée.
-- [ ] Ajouter et valider les correspondances entre chemins qBittorrent et volumes autorisés ; code et tests unitaires ajoutés, validation CI en cours.
-- [ ] Lire les informations torrent et les fichiers (tailles, progression, priorités et plages de pièces) — code et tests simulés ajoutés, exécution à confirmer.
+- [x] Ajouter et valider les correspondances entre chemins qBittorrent et volumes autorisés (tests unitaires et CI réussis).
+- [x] Lire les informations torrent et les fichiers (tailles, progression, priorités et plages de pièces) (tests simulés et CI réussis).
 - [ ] Mettre en place une réconciliation tolérante aux changements d'état.
 - [ ] Ne jamais journaliser les secrets ni les cookies.
 
@@ -100,4 +100,4 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 
 ## État actuel
 
-Le socle, le client HTTP HolyArrs, la lecture des téléchargements, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. Le plugin peut identifier un téléchargement HolyArrs, demander à qBittorrent le torrent correspondant par empreinte et récupérer les métadonnées de ses fichiers. La réconciliation périodique inventorie les téléchargements actifs et réessaie les événements `download.grab` conservés dans une file persistante ; la reconstruction complète après perte d'événements reste à terminer. Une première couche de correspondance des chemins qBittorrent vers les volumes autorisés est ajoutée, mais reste à valider en CI et en situation réelle. Aucune priorité de pièce n'est modifiée et aucun fichier partiel n'est analysé. Les tests d'intégration réels avec une instance HolyArrs et qBittorrent restent à effectuer. Aucun usage en production.
+Le socle, le client HTTP HolyArrs, la lecture des téléchargements, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. Le plugin peut identifier un téléchargement HolyArrs, demander à qBittorrent le torrent correspondant par empreinte et récupérer les métadonnées de ses fichiers. La réconciliation périodique inventorie les téléchargements actifs et réessaie les événements `download.grab` conservés dans une file persistante ; la reconstruction complète après perte d'événements reste à terminer. Une première couche de correspondance des chemins qBittorrent vers les volumes autorisés est ajoutée et validée par les tests unitaires et la CI ; elle reste à confirmer dans l'environnement réel. Aucune priorité de pièce n'est modifiée et aucun fichier partiel n'est analysé. Les tests d'intégration réels avec une instance HolyArrs et qBittorrent restent à effectuer. Aucun usage en production.
