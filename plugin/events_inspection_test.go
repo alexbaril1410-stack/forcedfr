@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -27,6 +28,7 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	}
 	const hash = "0123456789abcdef0123456789abcdef01234567"
 	sequential, firstLast := false, false
+	pieceState := 0
 
 	holyArrs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer holy-token" {
@@ -70,7 +72,11 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 				PieceSize: 4096, TotalSize: int64(len(mediaBytes)), PiecesNum: 1,
 			})
 		case "/api/v2/torrents/pieceStates":
-			_, _ = w.Write([]byte("[2]"))
+			if pieceState == 2 {
+				_, _ = w.Write([]byte("[2]"))
+			} else {
+				_, _ = w.Write([]byte("[0]"))
+			}
 		default:
 			http.NotFound(w, r)
 		}
@@ -98,6 +104,16 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 		Event: "download.grab", ID: 9,
 		Payload: json.RawMessage(`{"movie":{"id":123},"data":{}}`),
 	}
+	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections, optionStore); !errors.Is(err, errMetadataIncomplete) {
+		t.Fatalf("first inspection error = %v, want errMetadataIncomplete", err)
+	}
+	if _, ok := inspections.get(hash); ok {
+		t.Fatal("metadata was persisted before any piece was downloaded")
+	}
+	if !sequential || !firstLast || len(optionStore.list()) != 1 {
+		t.Fatalf("inspection modes should remain enabled while waiting: sequential=%v firstLast=%v snapshots=%+v", sequential, firstLast, optionStore.list())
+	}
+	pieceState = 2
 	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections, optionStore); err != nil {
 		t.Fatal(err)
 	}
