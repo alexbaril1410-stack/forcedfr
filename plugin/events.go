@@ -93,7 +93,7 @@ func (s *eventState) commit(id int64) error {
 	return nil
 }
 
-func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient, qbit *qBittorrentClient, pending *pendingGrabStore, paths *downloadPathResolver) {
+func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient, qbit *qBittorrentClient, pending *pendingGrabStore, paths *downloadPathResolver, inspections *inspectionStore) {
 	scanner := bufio.NewScanner(input)
 	scanner.Buffer(make([]byte, 64*1024), 8*1024*1024)
 
@@ -132,7 +132,7 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 				continue
 			}
 		}
-		if err := handlePluginEvent(ctx, ev, api, qbit, paths); err != nil {
+		if err := handlePluginEvent(ctx, ev, api, qbit, paths, inspections); err != nil {
 			log.Printf("event %d (%s) will be retried: %v", ev.ID, ev.Event, err)
 			if ev.Event != "download.grab" {
 				continue
@@ -154,7 +154,7 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 	}
 }
 
-func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient, qbit *qBittorrentClient, paths *downloadPathResolver) error {
+func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient, qbit *qBittorrentClient, paths *downloadPathResolver, inspections *inspectionStore) error {
 	switch ev.Event {
 	case "download.grab":
 		matched, err := api.matchGrab(ctx, ev.Payload)
@@ -164,6 +164,12 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if qbit == nil {
 			return fmt.Errorf("qBittorrent client is not configured")
 		}
+		if inspections == nil {
+			return fmt.Errorf("inspection result store is not configured")
+		}
+		if _, ok := inspections.get(matched.Hash); ok {
+			return nil
+		}
 		torrent, err := qbit.torrentByHash(ctx, matched.Hash)
 		if err != nil {
 			return fmt.Errorf("find matching torrent in qBittorrent: %w", err)
@@ -172,20 +178,73 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if err != nil {
 			return fmt.Errorf("read qBittorrent torrent files: %w", err)
 		}
-		contentPath := torrent.ContentPath
-		if contentPath == "" {
-			// Older qBittorrent versions may omit content_path. Validate the
-			// save directory only; do not guess the content root from the display name.
-			contentPath = torrent.SavePath
+		if len(files) == 0 {
+			return fmt.Errorf("qBittorrent has not exposed the torrent file list yet")
 		}
-		if _, err := paths.resolve(contentPath); err != nil {
+		if torrent.ContentPath == "" {
+			return fmt.Errorf("qBittorrent did not expose content_path; refusing to guess the file location")
+		}
+		resolvedContentPath, err := paths.resolve(torrent.ContentPath)
+		if err != nil {
 			return fmt.Errorf("map qBittorrent content path: %w", err)
+		}
+		record := inspectionRecord{
+			EventID: ev.ID, DownloadID: matched.ID, TitleID: matched.TitleID,
+			Hash: matched.Hash, Status: "review_required",
 		}
 		mainVideo, err := selectMainVideoFile(files)
 		if err != nil {
+			if errors.Is(err, ErrNoVideoFile) || errors.Is(err, ErrAmbiguousVideoSelection) {
+				record.Reason = err.Error()
+				if putErr := inspections.put(record); putErr != nil {
+					return fmt.Errorf("persist review-required inspection: %w", putErr)
+				}
+				log.Printf("grab event %d requires review: %s", ev.ID, record.Reason)
+				return nil
+			}
 			return fmt.Errorf("select main video file: %w", err)
 		}
-		log.Printf("grab event %d resolved to HolyArrs download %d and qBittorrent torrent %q (%.1f%%, %d file(s)); main video candidate %q (%d bytes)", ev.ID, matched.ID, torrent.Name, torrent.Progress*100, len(files), mainVideo.Name, mainVideo.Size)
+		root, relativeName, err := resolveSelectedVideoLocation(resolvedContentPath, files, mainVideo)
+		if err != nil {
+			record.Reason = err.Error()
+			if putErr := inspections.put(record); putErr != nil {
+				return fmt.Errorf("persist review-required inspection: %w", putErr)
+			}
+			return nil
+		}
+		properties, err := qbit.torrentProperties(ctx, matched.Hash)
+		if err != nil {
+			return fmt.Errorf("read qBittorrent torrent piece geometry: %w", err)
+		}
+		states, err := qbit.torrentPieceStates(ctx, matched.Hash)
+		if err != nil {
+			return fmt.Errorf("read qBittorrent piece states: %w", err)
+		}
+		metadata, readBytes, err := inspectMediaFile(root, relativeName, states, files, mainVideo, properties, 16<<20)
+		if err != nil {
+			if errors.Is(err, errMetadataIncomplete) {
+				return fmt.Errorf("waiting for enough verified media bytes: %w", err)
+			}
+			record.FileName = mainVideo.Name
+			record.FileSize = mainVideo.Size
+			record.ReadBytes = readBytes
+			record.Reason = err.Error()
+			if putErr := inspections.put(record); putErr != nil {
+				return fmt.Errorf("persist review-required inspection: %w", putErr)
+			}
+			log.Printf("grab event %d metadata requires review: %s", ev.ID, record.Reason)
+			return nil
+		}
+		record.FileName = mainVideo.Name
+		record.FileSize = mainVideo.Size
+		record.ReadBytes = readBytes
+		record.Status = "metadata_ready"
+		record.Metadata = metadata
+		record.Reason = ""
+		if err := inspections.put(record); err != nil {
+			return fmt.Errorf("persist extracted media metadata: %w", err)
+		}
+		log.Printf("grab event %d inspected HolyArrs download %d: %s, %d track(s), %d verified bytes", ev.ID, matched.ID, metadata.Container, len(metadata.Tracks), readBytes)
 	case "download.done", "download.failed", "download.rejected", "download.vanished":
 		log.Printf("download lifecycle event received: %s (event id %d)", ev.Event, ev.ID)
 	default:
