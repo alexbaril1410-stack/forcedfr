@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"path"
 	"sort"
 	"strings"
 	"time"
@@ -136,7 +137,7 @@ func renderInspectionPage(records []inspectionRecord) ([]byte, error) {
 	for _, record := range records {
 		row := inspectionPageRow{
 			Title: strings.TrimSpace(record.TitleContext.Name),
-			FileName: record.FileName,
+			FileName: path.Base(record.FileName),
 			Decision: string(record.Decision),
 			Status: record.Status,
 			ActionState: record.ActionState,
