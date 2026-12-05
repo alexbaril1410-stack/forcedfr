@@ -52,6 +52,8 @@ type mediaTrackMetadata struct {
 	LanguageIETF string
 	Default bool
 	Forced bool
+	ForcedKnown bool
+	DolbyVision bool
 	Width uint64
 	Height uint64
 	Channels uint64
@@ -209,7 +211,7 @@ func parseEBMLTracks(data []byte) ([]mediaTrackMetadata, error) {
 }
 
 func parseEBMLTrackEntry(data []byte) (mediaTrackMetadata, error) {
-	track := mediaTrackMetadata{Default: true, Language: "eng"}
+	track := mediaTrackMetadata{Default: true, ForcedKnown: true, Language: "eng"}
 	count := 0
 	for offset := 0; offset < len(data); {
 		count++
