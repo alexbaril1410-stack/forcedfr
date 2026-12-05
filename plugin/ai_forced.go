@@ -255,8 +255,14 @@ func applyForcedNeedAssessment(result decisionResult, metadata mediaMetadata, ta
 		result.Reasons = append(result.Reasons, "L'évaluation IA ne fournit pas de conclusion exploitable.")
 		return result
 	}
+	unknownSubtitleLanguage := false
 	for _, track := range tracksOfType(metadata.Tracks, 17) {
-		if trackLanguage(track) != target {
+		lang := trackLanguage(track)
+		if lang == "" {
+			unknownSubtitleLanguage = true
+			continue
+		}
+		if lang != target {
 			continue
 		}
 		if track.ForcedKnown && track.Forced {
@@ -272,8 +278,43 @@ func applyForcedNeedAssessment(result decisionResult, metadata mediaMetadata, ta
 		}
 	}
 	if result.Status != decisionReview {
-		result.Status = decisionReject
+		if unknownSubtitleLanguage {
+			result.Status = decisionReview
+		} else {
+			result.Status = decisionReject
+		}
 	}
-	result.Reasons = append(result.Reasons, fmt.Sprintf("L'évaluation IA estime que des sous-titres forcés en %s sont nécessaires (confiance %.0f%%), mais aucune piste correspondante n'est explicitement forcée.", target, assessment.Confidence*100))
+	if unknownSubtitleLanguage {
+		result.Reasons = append(result.Reasons, fmt.Sprintf("L'évaluation IA estime que des sous-titres forcés en %s sont nécessaires, mais au moins une piste de sous-titres a une langue inconnue.", target))
+	} else {
+		result.Reasons = append(result.Reasons, fmt.Sprintf("L'évaluation IA estime que des sous-titres forcés en %s sont nécessaires (confiance %.0f%%), mais aucune piste correspondante n'est explicitement forcée.", target, assessment.Confidence*100))
+	}
 	return result
+}
+
+
+func isNoPolicyOnlyReview(result decisionResult) bool {
+	return result.Status == decisionReview && len(result.Reasons) == 1 &&
+		result.Reasons[0] == "Aucun critère de langue audio ou de sous-titres forcés n'est configuré."
+}
+
+func markPassWhenAIRequirementSatisfied(result decisionResult, reason string) decisionResult {
+	if isNoPolicyOnlyReview(result) {
+		result.Status = decisionPass
+		result.Reasons = []string{reason}
+	}
+	return result
+}
+
+func forcedSubtitleTrackPresent(metadata mediaMetadata, targetLanguage string) bool {
+	target := canonicalLanguage(targetLanguage)
+	if target == "" {
+		return false
+	}
+	for _, track := range tracksOfType(metadata.Tracks, 17) {
+		if trackLanguage(track) == target && track.ForcedKnown && track.Forced {
+			return true
+		}
+	}
+	return false
 }
