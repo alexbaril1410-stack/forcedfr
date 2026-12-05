@@ -13,7 +13,7 @@ Le plugin dispose maintenant d'un client HTTP HolyArrs authentifié, lit la vue 
 - Identifiant et mot de passe qBittorrent, enregistrés dans les réglages sécurisés de HolyArrs.
 - Hôte qBittorrent ajouté à la liste des hôtes autorisés par HolyArrs.
 
-Le chemin choisi dans les permissions doit correspondre à un chemin réellement visible depuis l'environnement du plugin. Si les chemins qBittorrent et HolyArrs diffèrent, une correspondance sera nécessaire.
+Le chemin choisi dans les permissions doit correspondre à un chemin réellement visible depuis l'environnement du plugin. Si qBittorrent voit `/downloads` alors que le plugin voit un autre chemin, renseigner la correspondance dans le réglage « Correspondance des chemins qBittorrent », une ligne par volume au format `chemin_qBittorrent=chemin_autorisé_plugin`. La cible doit rester dans un volume approuvé.
 
 ## Décisions d'architecture
 
@@ -21,6 +21,7 @@ Le chemin choisi dans les permissions doit correspondre à un chemin réellement
 - La vue `/api/v1/downloads/view` expose l'identifiant HolyArrs, l'identifiant du titre, l'identifiant du client torrent et l'empreinte. Une correspondance multiple est refusée plutôt que devinée.
 - La connexion qBittorrent utilise `/api/v2/auth/login`, `/api/v2/app/version`, `/api/v2/torrents/info` et `/api/v2/torrents/files` ; les cookies de session ne sont jamais journalisés.
 - Les événements `download.grab` non traités sont conservés dans `pending-grabs.json` et réessayés lors de la réconciliation périodique.
+- Avant d'accepter un torrent, le chemin renvoyé par qBittorrent doit être résolu vers l'un des dossiers explicitement autorisés ; toute cible extérieure est refusée.
 
 - Go pur, sans cgo ni exécutable externe.
 - Événements HolyArrs complétés par une réconciliation périodique.
