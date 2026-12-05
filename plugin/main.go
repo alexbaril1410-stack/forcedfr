@@ -116,7 +116,11 @@ func main() {
 	} else {
 		log.Print("qBittorrent Web API client configured")
 	}
-	go readPluginEvents(ctx, os.Stdin, state, api, qbit)
+	pending := newPendingGrabStore(cfg.dataDir)
+	if err := pending.load(); err != nil {
+		log.Printf("could not load pending grab events: %v", err)
+	}
+	go readPluginEvents(ctx, os.Stdin, state, api, qbit, pending)
 
 	log.Printf("Forced Detect started; HolyArrs event stream connected to stdin")
 	ticker := time.NewTicker(cfg.pollInterval)
@@ -139,6 +143,15 @@ func main() {
 				continue
 			}
 			log.Printf("HolyArrs reconciliation: %d active torrent download(s)", active)
+			for _, ev := range pending.list() {
+				if err := handlePluginEvent(reconcileCtx, ev, api, qbit); err != nil {
+					log.Printf("pending grab event %d still waiting: %v", ev.ID, err)
+					continue
+				}
+				if err := pending.remove(ev.ID); err != nil {
+					log.Printf("could not clear pending grab event %d: %v", ev.ID, err)
+				}
+			}
 		}
 	}
 }
