@@ -115,6 +115,12 @@
       "type": "text"
     },
     {
+      "key": "qbittorrent_path_mappings",
+      "label": "Correspondance des chemins qBittorrent",
+      "type": "text",
+      "help": "Facultatif si les chemins sont identiques. Une ligne par correspondance : chemin vu par qBittorrent=chemin autorisé dans le plugin. Exemple : /downloads=/chemin/autorise/downloads."
+    },
+    {
       "key": "qbittorrent_password",
       "label": "Mot de passe qBittorrent",
       "type": "secret"
