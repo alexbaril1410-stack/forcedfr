@@ -150,7 +150,7 @@ func main() {
 			}
 			log.Printf("HolyArrs reconciliation: %d active torrent download(s)", active)
 			for _, ev := range pending.list() {
-				if err := handlePluginEvent(reconcileCtx, ev, api, qbit); err != nil {
+				if err := handlePluginEvent(reconcileCtx, ev, api, qbit, cfg.pathResolver); err != nil {
 					log.Printf("pending grab event %d still waiting: %v", ev.ID, err)
 					continue
 				}
