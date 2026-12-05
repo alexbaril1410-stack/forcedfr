@@ -213,9 +213,11 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		mainVideo, err := selectMainVideoFile(files)
 		if err != nil {
 			if errors.Is(err, ErrNoVideoFile) || errors.Is(err, ErrAmbiguousVideoSelection) {
-				record.Reason = err.Error()
-				if putErr := inspections.put(record); putErr != nil {
-					return fmt.Errorf("persist review-required inspection: %w", putErr)
+				if err := saveReviewDecision(inspections, &record, err.Error()); err != nil {
+					return err
+				}
+				if err := applyPendingDecisionAction(ctx, api, inspections, record); err != nil {
+					return err
 				}
 				log.Printf("grab event %d requires review: %s", ev.ID, record.Reason)
 				return nil
@@ -224,9 +226,11 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		}
 		root, relativeName, err := resolveSelectedVideoLocation(resolvedContentPath, files, mainVideo)
 		if err != nil {
-			record.Reason = err.Error()
-			if putErr := inspections.put(record); putErr != nil {
-				return fmt.Errorf("persist review-required inspection: %w", putErr)
+			if err := saveReviewDecision(inspections, &record, err.Error()); err != nil {
+				return err
+			}
+			if err := applyPendingDecisionAction(ctx, api, inspections, record); err != nil {
+				return err
 			}
 			return nil
 		}
@@ -249,12 +253,14 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 			record.FileName = mainVideo.Name
 			record.FileSize = mainVideo.Size
 			record.ReadBytes = readBytes
-			record.Reason = err.Error()
-			if putErr := inspections.put(record); putErr != nil {
-				return fmt.Errorf("persist review-required inspection: %w", putErr)
+			if err := saveReviewDecision(inspections, &record, err.Error()); err != nil {
+				return err
 			}
 			if restoreErr := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); restoreErr != nil {
 				return fmt.Errorf("restore qBittorrent settings after review: %w", restoreErr)
+			}
+			if err := applyPendingDecisionAction(ctx, api, inspections, record); err != nil {
+				return err
 			}
 			log.Printf("grab event %d metadata requires review: %s", ev.ID, record.Reason)
 			return nil
@@ -355,6 +361,23 @@ func applyPendingDecisionAction(ctx context.Context, api *holyArrsClient, inspec
 		} else {
 			log.Printf("HolyArrs download %d left unchanged for manual review (%s)", record.DownloadID, state)
 		}
+	}
+	return nil
+}
+
+
+func saveReviewDecision(inspections *inspectionStore, record *inspectionRecord, reason string) error {
+	if inspections == nil || record == nil {
+		return fmt.Errorf("inspection store or review record is not configured")
+	}
+	record.Status = "review_required"
+	record.Reason = reason
+	record.Decision = decisionReview
+	record.DecisionReasons = []string{reason}
+	record.DecidedAt = time.Now().UTC()
+	record.ActionState = "review_pause_pending"
+	if err := inspections.put(*record); err != nil {
+		return fmt.Errorf("persist review-required inspection: %w", err)
 	}
 	return nil
 }
