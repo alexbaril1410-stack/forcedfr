@@ -38,3 +38,30 @@ func TestInspectMatroskaFileWaitsUntilPiecesAreDownloaded(t *testing.T) {
 		t.Fatalf("readBytes=%d error=%v, want wait without reading", readBytes, err)
 	}
 }
+
+
+func TestInspectMP4FileFindsMoovAtEndUsingVerifiedSuffix(t *testing.T) {
+	root := t.TempDir()
+	videoEntry := mp4BoxBytes("avc1", make([]byte, 78))
+	moov := mp4BoxBytes("moov", mp4TrackBytes("vide", "eng", videoEntry))
+	data := append(mp4BoxBytes("ftyp", []byte("isom")), make([]byte, 180)...)
+	data = append(data, moov...)
+	if len(data) > 512 {
+		t.Fatalf("test MP4 unexpectedly large: %d", len(data))
+	}
+	if err := os.WriteFile(filepath.Join(root, "film.mp4"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := qBittorrentFile{Index: 0, Name: "film.mp4", Size: int64(len(data)), PieceRange: []int{0, 0}}
+	properties := qBittorrentTorrentProperties{PieceSize: 512, TotalSize: 512, PiecesNum: 1}
+	metadata, readBytes, err := inspectMP4File(root, file.Name, []int{2}, file, properties, 0, 220)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(metadata.Tracks) != 1 || metadata.Tracks[0].Type != 1 {
+		t.Fatalf("metadata = %+v", metadata)
+	}
+	if readBytes < 220 {
+		t.Fatalf("readBytes = %d, want prefix and suffix reads", readBytes)
+	}
+}
