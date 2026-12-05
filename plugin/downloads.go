@@ -67,7 +67,7 @@ func (c *holyArrsClient) matchGrab(ctx context.Context, payload json.RawMessage)
   if row.TitleID != titleID || !row.Active || row.Protocol != "torrent" || row.ID <= 0 || row.DownloaderID <= 0 || row.Hash == "" {
    continue
   }
-  if len(wantedSlots) > 0 {
+  if len(wantedSlots) > 0 && len(row.Episodes) > 0 {
    overlaps := false
    for _, episode := range row.Episodes {
     if wantedSlots[episode.SlotID] { overlaps = true; break }
