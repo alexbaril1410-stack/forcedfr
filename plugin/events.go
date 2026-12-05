@@ -165,10 +165,6 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if err != nil {
 			return fmt.Errorf("resolve grabbed download: %w", err)
 		}
-		titleContext, err := api.titleMetadata(ctx, matched.TitleID)
-		if err != nil {
-			return fmt.Errorf("load title context for media decision: %w", err)
-		}
 		if qbit == nil {
 			return fmt.Errorf("qBittorrent client is not configured")
 		}
@@ -187,6 +183,10 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 				return fmt.Errorf("restore qBittorrent settings after saved inspection: %w", err)
 			}
 			return applyPendingDecisionAction(ctx, api, inspections, saved)
+		}
+		titleContext, err := api.titleMetadata(ctx, matched.TitleID)
+		if err != nil {
+			return fmt.Errorf("load title context for media decision: %w", err)
 		}
 		torrent, err := qbit.torrentByHash(ctx, matched.Hash)
 		if err != nil {
