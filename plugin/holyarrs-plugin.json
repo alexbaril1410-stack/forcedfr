@@ -94,7 +94,8 @@
       "downloads.control",
       "downloads.clients.control",
       "downloads.change",
-      "downloads.delete"
+      "downloads.delete",
+      "alerts.webhooks.send"
     ],
     "events": [
       "download.grab",
