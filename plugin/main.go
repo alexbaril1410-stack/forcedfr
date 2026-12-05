@@ -191,12 +191,16 @@ func main() {
 				if !inspections.lock(record.Hash) {
 					continue
 				}
-				if qbit != nil {
-					if err := qbit.restorePartialInspection(reconcileCtx, record.Hash, optionStore); err != nil {
-						log.Printf("could not restore qBittorrent settings before pending decision for download %d: %v", record.DownloadID, err)
+				if qbit == nil {
+					if _, hasSnapshot := optionStore.get(record.Hash); hasSnapshot {
+						log.Printf("cannot apply pending decision for download %d until qBittorrent is configured to restore its saved settings", record.DownloadID)
 						inspections.end(record.Hash)
 						continue
 					}
+				} else if err := qbit.restorePartialInspection(reconcileCtx, record.Hash, optionStore); err != nil {
+					log.Printf("could not restore qBittorrent settings before pending decision for download %d: %v", record.DownloadID, err)
+					inspections.end(record.Hash)
+					continue
 				}
 				if err := applyPendingDecisionAction(reconcileCtx, api, inspections, record); err != nil {
 					log.Printf("pending decision action for download %d will be retried: %v", record.DownloadID, err)
