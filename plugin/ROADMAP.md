@@ -103,7 +103,7 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [ ] Documenter les dix emplacements de volumes et leurs correspondances.
 - [ ] Tester l'ajout d'hôtes qBittorrent dans les autorisations réseau HolyArrs.
 - [ ] Expliquer les erreurs de connexion et d'accès aux dossiers.
-- [ ] Journaliser les décisions, raisons et étapes sans données sensibles.
+- [x] Conserver dans chaque dossier d’inspection l’historique des transitions de décision et d’action, sans identifiants qBittorrent ni secrets ; limiter à 100 transitions par torrent et éviter les doublons lors des reprises.
 - [x] Ajouter un mode observation sans action distante (par défaut) et un mode enforcement explicite ; les décisions en attente sont rejouées au changement vers enforcement.
 - [ ] Prévoir des réglages de seuils supplémentaires et une interface de suivi des décisions.
 
