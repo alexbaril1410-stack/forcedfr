@@ -235,6 +235,8 @@ func filePieceRangeDownloaded(states []int, file qBittorrentFile) bool {
 
 func (c *qBittorrentClient) preparePartialInspection(ctx context.Context, hash string, store *torrentOptionStore) error {
  if store == nil { return fmt.Errorf("torrent option snapshot store is not configured") }
+ store.opMu.Lock()
+ defer store.opMu.Unlock()
  snapshot, ok := store.get(hash)
  if !ok {
   current, err := c.torrentByHash(ctx, hash)
@@ -257,6 +259,8 @@ func (c *qBittorrentClient) preparePartialInspection(ctx context.Context, hash s
 
 func (c *qBittorrentClient) restorePartialInspection(ctx context.Context, hash string, store *torrentOptionStore) error {
  if store == nil { return fmt.Errorf("torrent option snapshot store is not configured") }
+ store.opMu.Lock()
+ defer store.opMu.Unlock()
  snapshot, ok := store.get(hash)
  if !ok { return nil }
  sequentialErr := c.setSequentialDownload(ctx, hash, snapshot.SequentialDownload)
