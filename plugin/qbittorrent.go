@@ -250,10 +250,11 @@ func (c *qBittorrentClient) preparePartialInspection(ctx context.Context, hash s
   }
   if err := store.put(snapshot); err != nil { return fmt.Errorf("persist original qBittorrent options: %w", err) }
  }
- if err := c.setSequentialDownload(ctx, hash, true); err != nil { return err }
+ // Do not force sequential downloading: qBittorrent's own guidance treats
+ // it as harmful to swarm health. First/last-piece priority is sufficient
+ // to improve access to container headers and trailing indexes.
  if err := c.setFirstLastPiecePriority(ctx, hash, true); err != nil {
-  restoreErr := c.setSequentialDownload(ctx, hash, snapshot.SequentialDownload)
-  return errors.Join(fmt.Errorf("enable first/last piece priority: %w", err), restoreErr)
+  return fmt.Errorf("enable first/last piece priority: %w", err)
  }
  return nil
 }
