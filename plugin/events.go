@@ -288,7 +288,7 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 				break
 			}
 		}
-		if !manualForcedConfigured && aiKey == "" {
+		if len(policy.RequiredForcedSubtitleLanguages) == 0 && aiKey == "" {
 			decision = addAIReview(decision, "Aucune règle manuelle ni clé IA n'est configurée pour évaluer le besoin de sous-titres forcés.")
 		}
 		if aiKey != "" && !manualForcedConfigured {
