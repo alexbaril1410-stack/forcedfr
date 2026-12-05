@@ -265,7 +265,38 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		record.Status = "metadata_ready"
 		record.Metadata = metadata
 		record.Reason = ""
-		decision := evaluateMedia(metadata, decisionPolicyFromEnvironment())
+		policy := decisionPolicyFromEnvironment()
+		decision := evaluateMedia(metadata, policy)
+		targetLanguage := forcedSubtitleLanguageFromEnvironment()
+		aiKey := strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_OPENAI_API_KEY"))
+		manualForcedConfigured := false
+		for _, language := range policy.RequiredForcedSubtitleLanguages {
+			if canonicalLanguage(language) == canonicalLanguage(targetLanguage) {
+				manualForcedConfigured = true
+				break
+			}
+		}
+		if aiKey != "" && !manualForcedConfigured {
+			if forcedSubtitleTrackPresent(metadata, targetLanguage) {
+				decision = markPassWhenAIRequirementSatisfied(decision, fmt.Sprintf("Une piste de sous-titres forcés en %s est déjà présente.", canonicalLanguage(targetLanguage)))
+			} else {
+				model := strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_OPENAI_MODEL"))
+				aiClient, clientErr := newOpenAIForcedNeedClient(aiKey, model)
+				if clientErr != nil {
+					record.AIError = clientErr.Error()
+					decision = addAIReview(decision, "L'évaluation IA n'a pas pu être configurée : "+clientErr.Error())
+				} else {
+					assessment, assessErr := aiClient.assess(ctx, titleContext, metadata, targetLanguage)
+					if assessErr != nil {
+						record.AIError = assessErr.Error()
+						decision = addAIReview(decision, "L'évaluation IA du besoin de sous-titres forcés a échoué ; vérification nécessaire.")
+					} else {
+						record.AIForcedAssessment = &assessment
+						decision = applyForcedNeedAssessment(decision, metadata, targetLanguage, assessment, aiConfidenceThresholdFromEnvironment())
+					}
+				}
+			}
+		}
 		record.Decision = decision.Status
 		record.DecisionReasons = decision.Reasons
 		record.DecidedAt = decision.DecidedAt
