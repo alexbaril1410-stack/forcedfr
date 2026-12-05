@@ -31,6 +31,7 @@ type qBittorrentFile struct {
  Priority int `json:"priority"`
  IsSeed bool `json:"is_seed"`
  PieceRange []int `json:"piece_range"`
+ Availability float64 `json:"availability"`
 }
 type qBittorrentTorrent struct {
  Hash string `json:"hash"`
@@ -144,4 +145,24 @@ func (c *qBittorrentClient) setFirstLastPiecePriority(ctx context.Context, hash 
  if err != nil { return err }
  if updated.FirstLastPiecePriority != enabled { return fmt.Errorf("qBittorrent did not apply first/last piece priority setting") }
  return nil
+}
+
+func (c *qBittorrentClient) torrentPieceStates(ctx context.Context, hash string) ([]int, error) {
+ if err := c.ensureLogin(ctx); err != nil { return nil, err }
+ values := url.Values{"hash": []string{strings.ToLower(strings.TrimSpace(hash))}}
+ body, err := c.request(ctx, http.MethodGet, "/api/v2/torrents/pieceStates?"+values.Encode(), nil, "")
+ if err != nil { return nil, err }
+ var states []int
+ if err := json.Unmarshal(body, &states); err != nil { return nil, fmt.Errorf("decode qBittorrent piece states: %w", err) }
+ return states, nil
+}
+
+func filePieceRangeDownloaded(states []int, file qBittorrentFile) bool {
+ if len(file.PieceRange) != 2 { return false }
+ start, end := file.PieceRange[0], file.PieceRange[1]
+ if start < 0 || end < start || end >= len(states) { return false }
+ for i := start; i <= end; i++ {
+  if states[i] != 2 { return false }
+ }
+ return true
 }
