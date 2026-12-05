@@ -228,7 +228,11 @@ func truncateText(value string, limit int) string {
 	if len(value) <= limit {
 		return value
 	}
-	return value[:limit]
+	runes := []rune(value)
+	if len(runes) <= limit {
+		return value
+	}
+	return string(runes[:limit])
 }
 
 func applyForcedNeedAssessment(result decisionResult, metadata mediaMetadata, targetLanguage string, assessment forcedNeedAssessment, threshold float64) decisionResult {
@@ -247,8 +251,10 @@ func applyForcedNeedAssessment(result decisionResult, metadata mediaMetadata, ta
 		return result
 	}
 	if assessment.Need == forcedNeedNo {
+		reason := fmt.Sprintf("L'évaluation IA estime qu'aucun sous-titre forcé en %s n'est nécessaire (confiance %.0f%%).", target, assessment.Confidence*100)
+		result = markPassWhenAIRequirementSatisfied(result, reason)
 		if result.Status == decisionPass {
-			result.Reasons = append(result.Reasons, fmt.Sprintf("L'évaluation IA estime qu'aucun sous-titre forcé en %s n'est nécessaire (confiance %.0f%%).", target, assessment.Confidence*100))
+			result.Reasons = append(result.Reasons, reason)
 		}
 		return result
 	}
@@ -268,6 +274,7 @@ func applyForcedNeedAssessment(result decisionResult, metadata mediaMetadata, ta
 			continue
 		}
 		if track.ForcedKnown && track.Forced {
+			result = markPassWhenAIRequirementSatisfied(result, fmt.Sprintf("Une piste de sous-titres forcés en %s est présente.", target))
 			if result.Status == decisionPass {
 				result.Reasons = append(result.Reasons, fmt.Sprintf("Une piste de sous-titres forcés en %s est présente.", target))
 			}
@@ -279,12 +286,10 @@ func applyForcedNeedAssessment(result decisionResult, metadata mediaMetadata, ta
 			return result
 		}
 	}
-	if result.Status != decisionReview {
-		if unknownSubtitleLanguage {
-			result.Status = decisionReview
-		} else {
-			result.Status = decisionReject
-		}
+	if unknownSubtitleLanguage {
+		result.Status = decisionReview
+	} else if result.Status == decisionPass || isNoPolicyOnlyReview(result) {
+		result.Status = decisionReject
 	}
 	if unknownSubtitleLanguage {
 		result.Reasons = append(result.Reasons, fmt.Sprintf("L'évaluation IA estime que des sous-titres forcés en %s sont nécessaires, mais au moins une piste de sous-titres a une langue inconnue.", target))
