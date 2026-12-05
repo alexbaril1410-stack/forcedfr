@@ -62,7 +62,7 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Déterminer précisément ce que qBittorrent permet ou non de prioriser par pièce.
 - [x] Ne pas promettre une sélection arbitraire de pièces si l'API ne l'expose pas.
 - [x] Sauvegarder les réglages initiaux, activer temporairement uniquement la priorité première/dernière pièce, puis restaurer l'état initial après inspection, interruption, redémarrage ou arrêt (tests CI réussis). Le mode séquentiel de l'utilisateur n'est jamais forcé ni désactivé.
-- [x] Distinguer un torrent réellement supprimé d'une panne temporaire de l'API qBittorrent lors de la restauration : nettoyer uniquement le snapshot devenu inutile après confirmation d'absence, conserver le snapshot en cas d'erreur transitoire (tests simulés ajoutés ; CI en cours).
+- [x] Distinguer un torrent réellement supprimé d'une panne temporaire de l'API qBittorrent lors de la restauration : nettoyer uniquement le snapshot devenu inutile après confirmation d'absence, conserver le snapshot en cas d'erreur transitoire (tests simulés et CI réussis : `go vet`, `go test -race`, builds Linux amd64, arm64 et arm/v7).
 - [x] Écarter le téléchargement séquentiel forcé : la documentation et les échanges du projet qBittorrent le décrivent comme nuisible à la santé de l'essaim ; privilégier la priorité première/dernière pièce, généralement considérée comme adaptée à cet usage.
 - [ ] Mesurer sur un vrai torrent l'effet réel sur le ratio, le seeding et la disponibilité des pièces ; la CI simulée ne permet pas de conclure sur le comportement réel du réseau.
 
