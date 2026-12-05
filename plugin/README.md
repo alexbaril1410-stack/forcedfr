@@ -34,3 +34,12 @@ Le chemin choisi dans les permissions doit correspondre à un chemin réellement
 ## Développement
 
 Voir `ROADMAP.md` pour le suivi détaillé. Les tests unitaires et la vérification CI passent pour la corrélation des téléchargements, la session qBittorrent, la file de reprises et les compilations Linux amd64, arm64 et arm/v7.
+
+
+## Analyse partielle — état du développement
+
+Le plugin sait maintenant sélectionner prudemment un fichier vidéo candidat dans un torrent. Les torrents contenant plusieurs vidéos comparables restent volontairement ambigus et ne sont pas devinés.
+
+Les briques de lecture partielle sont en cours : lecture des propriétés de pièces qBittorrent, calcul conservateur des octets contigus disponibles, lecture limitée à 32 Mio dans un volume autorisé, contrôle des liens symboliques et premier parseur EBML/Matroska pour les pistes audio, sous-titres et vidéo. Les informations extraites comprennent notamment les langues, codecs, drapeaux forcé/par défaut, dimensions, canaux audio et quelques données HDR.
+
+Ces composants sont testés avec des données synthétiques et la CI. Ils ne déclenchent encore aucune décision PASS/REJECT/REVIEW, ne modifient pas automatiquement le torrent et ne constituent pas encore une intégration prête pour la production.
