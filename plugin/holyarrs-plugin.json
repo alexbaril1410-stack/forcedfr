@@ -23,7 +23,9 @@
   "icon_file": "icon.svg",
   "min_app_version": "1.3.0",
   "access": {
-    "hosts": [],
+    "hosts": [
+      "api.openai.com"
+    ],
     "folders": [
       {
         "name": "downloads",
@@ -144,6 +146,33 @@
       "label": "Intervalle de vérification (secondes)",
       "type": "number",
       "default": 15
+    },
+    {
+      "key": "openai_api_key",
+      "label": "Clé API OpenAI (facultative)",
+      "type": "secret",
+      "help": "Active l'évaluation IA du besoin de sous-titres forcés. Seules les métadonnées du titre et des pistes sont envoyées, jamais le fichier vidéo."
+    },
+    {
+      "key": "openai_model",
+      "label": "Modèle OpenAI",
+      "type": "text",
+      "default": "gpt-6.2-sol",
+      "help": "Modèle utilisé pour estimer si le titre nécessite des sous-titres forcés."
+    },
+    {
+      "key": "forced_subtitle_language",
+      "label": "Langue cible des sous-titres forcés",
+      "type": "text",
+      "default": "fra",
+      "help": "Code de langue ISO, par exemple fra."
+    },
+    {
+      "key": "ai_confidence_threshold",
+      "label": "Confiance minimale IA",
+      "type": "number",
+      "default": 0.8,
+      "help": "En dessous de ce seuil, la décision passe en REVIEW."
     }
   ]
 }
