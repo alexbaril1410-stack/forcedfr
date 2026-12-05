@@ -162,7 +162,11 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if err != nil {
 			return fmt.Errorf("find matching torrent in qBittorrent: %w", err)
 		}
-		log.Printf("grab event %d resolved to HolyArrs download %d and qBittorrent torrent %q (%.1f%%)", ev.ID, matched.ID, torrent.Name, torrent.Progress*100)
+		files, err := qbit.torrentFiles(ctx, matched.Hash)
+		if err != nil {
+			return fmt.Errorf("read qBittorrent torrent files: %w", err)
+		}
+		log.Printf("grab event %d resolved to HolyArrs download %d and qBittorrent torrent %q (%.1f%%, %d file(s))", ev.ID, matched.ID, torrent.Name, torrent.Progress*100, len(files))
 	case "download.done", "download.failed", "download.rejected", "download.vanished":
 		log.Printf("download lifecycle event received: %s (event id %d)", ev.Event, ev.ID)
 	default:
