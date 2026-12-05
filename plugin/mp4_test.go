@@ -1,0 +1,90 @@
+package main
+
+import (
+	"encoding/binary"
+	"errors"
+	"testing"
+)
+
+func TestParseMP4MetadataExtractsVideoAudioAndForcedSubtitle(t *testing.T) {
+	videoEntryPayload := make([]byte, 78)
+	binary.BigEndian.PutUint16(videoEntryPayload[24:26], 1920)
+	binary.BigEndian.PutUint16(videoEntryPayload[26:28], 1080)
+	videoEntryPayload = append(videoEntryPayload, mp4BoxBytes("colr", append([]byte("nclx"), 0, 9, 0, 16, 0, 9, 0x80)... )...)
+	videoEntry := mp4BoxBytes("hvc1", videoEntryPayload)
+
+	audioEntryPayload := make([]byte, 28)
+	binary.BigEndian.PutUint16(audioEntryPayload[16:18], 2)
+	binary.BigEndian.PutUint32(audioEntryPayload[24:28], 48000<<16)
+	audioEntry := mp4BoxBytes("mp4a", audioEntryPayload)
+
+	subtitleEntry := mp4BoxBytes("tx3g", make([]byte, 32))
+	trackVideo := mp4TrackBytes("vide", "fra", videoEntry)
+	trackAudio := mp4TrackBytes("soun", "eng", audioEntry)
+	trackSubtitle := mp4TrackBytes("sbtl", "fra", subtitleEntry)
+	trackSubtitle = append(trackSubtitle, mp4BoxBytes("udta", []byte("forced-subtitle"))...)
+	moov := mp4BoxBytes("moov", append(append(trackVideo, trackAudio...), trackSubtitle...))
+	data := append(mp4BoxBytes("ftyp", []byte("isom")), moov...)
+
+	got, err := parseMP4Metadata(data)
+	if err != nil {
+		t.Fatalf("parseMP4Metadata() error = %v", err)
+	}
+	if got.Container != "mp4" || len(got.Tracks) != 3 {
+		t.Fatalf("metadata = %+v", got)
+	}
+	if got.Tracks[0].Type != 1 || got.Tracks[0].CodecID != "hvc1" || got.Tracks[0].Width != 1920 || got.Tracks[0].Height != 1080 || got.Tracks[0].TransferCharacteristics != 16 {
+		t.Fatalf("video track = %+v", got.Tracks[0])
+	}
+	if got.Tracks[1].Type != 2 || got.Tracks[1].Channels != 2 || got.Tracks[1].SampleRate != 48000 || got.Tracks[1].Language != "eng" {
+		t.Fatalf("audio track = %+v", got.Tracks[1])
+	}
+	if got.Tracks[2].Type != 17 || got.Tracks[2].Language != "fra" {
+		t.Fatalf("subtitle track = %+v", got.Tracks[2])
+	}
+}
+
+func TestParseMP4MetadataFindsMoovInSuffix(t *testing.T) {
+	videoEntry := mp4BoxBytes("avc1", make([]byte, 78))
+	moov := mp4BoxBytes("moov", mp4TrackBytes("vide", "eng", videoEntry))
+	suffix := append([]byte("unrelated mdat bytes"), moov...)
+	got, err := parseMP4Metadata(suffix)
+	if err != nil {
+		t.Fatalf("parseMP4Metadata() error = %v", err)
+	}
+	if len(got.Tracks) != 1 || got.Tracks[0].Type != 1 {
+		t.Fatalf("metadata = %+v", got)
+	}
+}
+
+func TestParseMP4MetadataWaitsForCompleteMoov(t *testing.T) {
+	moov := mp4BoxBytes("moov", mp4TrackBytes("vide", "eng", mp4BoxBytes("avc1", make([]byte, 78))))
+	_, err := parseMP4Metadata(moov[:len(moov)-2])
+	if !errors.Is(err, errMetadataIncomplete) {
+		t.Fatalf("error = %v, want errMetadataIncomplete", err)
+	}
+}
+
+func mp4BoxBytes(kind string, payload []byte) []byte {
+	out := make([]byte, 8, 8+len(payload))
+	binary.BigEndian.PutUint32(out[:4], uint32(8+len(payload)))
+	copy(out[4:8], kind)
+	return append(out, payload...)
+}
+
+func mp4TrackBytes(handler, language string, sampleEntry []byte) []byte {
+	languageCode := uint16(language[0]-0x60)<<10 | uint16(language[1]-0x60)<<5 | uint16(language[2]-0x60)
+	mdhd := make([]byte, 22)
+	binary.BigEndian.PutUint32(mdhd[12:16], 1000)
+	binary.BigEndian.PutUint32(mdhd[16:20], 10000)
+	binary.BigEndian.PutUint16(mdhd[20:22], languageCode)
+	hdlr := make([]byte, 12)
+	copy(hdlr[8:12], handler)
+	stsd := make([]byte, 8)
+	binary.BigEndian.PutUint32(stsd[4:8], 1)
+	stsd = append(stsd, sampleEntry...)
+	stbl := mp4BoxBytes("stbl", mp4BoxBytes("stsd", stsd))
+	minf := mp4BoxBytes("minf", stbl)
+	mdia := mp4BoxBytes("mdia", append(append(mp4BoxBytes("mdhd", mdhd), mp4BoxBytes("hdlr", hdlr)...), minf...))
+	return mp4BoxBytes("trak", mdia)
+}
