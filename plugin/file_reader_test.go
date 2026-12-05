@@ -59,3 +59,34 @@ func TestReadVerifiedFilePrefixRejectsSymlinkEscape(t *testing.T) {
 		t.Fatal("symlink escape unexpectedly succeeded")
 	}
 }
+
+
+func TestReadVerifiedFileSuffix(t *testing.T) {
+	root := t.TempDir()
+	content := []byte("prefix-middle-suffix")
+	if err := os.WriteFile(filepath.Join(root, "movie.mp4"), content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readVerifiedFileSuffix(root, "movie.mp4", 6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(content[len(content)-6:]) {
+		t.Fatalf("suffix = %q, want %q", got, content[len(content)-6:])
+	}
+}
+
+func TestReadVerifiedFileRange(t *testing.T) {
+	root := t.TempDir()
+	content := []byte("0123456789")
+	if err := os.WriteFile(filepath.Join(root, "movie.mp4"), content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readVerifiedFileRange(root, "movie.mp4", 3, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "3456" {
+		t.Fatalf("range = %q, want 3456", got)
+	}
+}
