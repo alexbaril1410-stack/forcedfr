@@ -22,6 +22,7 @@ type inspectionRecord struct {
 	Status string `json:"status"`
 	Reason string `json:"reason,omitempty"`
 	Metadata mediaMetadata `json:"metadata,omitempty"`
+	TitleContext holyArrsTitleMetadata `json:"title_context,omitempty"`
 	Decision decisionStatus `json:"decision,omitempty"`
 	DecisionReasons []string `json:"decision_reasons,omitempty"`
 	ActionState string `json:"action_state,omitempty"`
