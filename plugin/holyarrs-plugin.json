@@ -126,6 +126,20 @@
       "type": "secret"
     },
     {
+      "key": "required_audio_languages",
+      "label": "Langues audio obligatoires",
+      "type": "text",
+      "default": "",
+      "help": "Codes de langue séparés par des virgules (ex. fra,eng). Vide : aucune exigence audio stricte."
+    },
+    {
+      "key": "required_forced_subtitle_languages",
+      "label": "Langues de sous-titres forcés obligatoires",
+      "type": "text",
+      "default": "",
+      "help": "Codes de langue séparés par des virgules (ex. fra). Une absence explicite peut entraîner un refus ; un indicateur inconnu entraîne une vérification manuelle."
+    },
+    {
       "key": "poll_interval",
       "label": "Intervalle de vérification (secondes)",
       "type": "number",
