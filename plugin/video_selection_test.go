@@ -60,7 +60,7 @@ func TestSelectMainVideoFileUsesClearSizeLead(t *testing.T) {
 
 func TestIsPrimaryVideoPathRejectsUnsafeAndExtraPaths(t *testing.T) {
 	for _, name := range []string{
-		"", "/downloads/Film.mkv", "../Film.mkv", "Film/../sample.mkv",
+		"", "/downloads/Film.mkv", "../Film.mkv", "Film/../sample.mkv", "folder/../Film.mkv",
 		"Film/Extras/bonus.mkv", "Film/sample.mkv", "Film-trailer.mp4",
 		"Film/subtitle.srt",
 	} {
