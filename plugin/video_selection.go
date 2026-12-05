@@ -166,7 +166,7 @@ func availableFileSuffixBytes(states []int, file qBittorrentFile, pieceSize, tot
 	if start < 0 || end < start || end >= len(states) {
 		return 0
 	}
-	expectedPieces := (totalSize + pieceSize - 1) / pieceSize
+	expectedPieces := 1 + (totalSize-1)/pieceSize
 	if expectedPieces != int64(len(states)) {
 		return 0
 	}
