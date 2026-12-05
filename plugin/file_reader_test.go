@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -35,11 +36,11 @@ func TestReadVerifiedFilePrefixRejectsMissingShortAndOversizedReads(t *testing.T
 	if err := os.WriteFile(filepath.Join(root, "short.mkv"), []byte("abc"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readVerifiedFilePrefix(root, "missing.mkv", 1); err == nil {
-		t.Fatal("missing file unexpectedly succeeded")
+	if _, err := readVerifiedFilePrefix(root, "missing.mkv", 1); !errors.Is(err, errMediaFileNotReady) {
+		t.Fatalf("missing file error = %v, want errMediaFileNotReady", err)
 	}
-	if _, err := readVerifiedFilePrefix(root, "short.mkv", 4); err == nil {
-		t.Fatal("read beyond the verified file size unexpectedly succeeded")
+	if _, err := readVerifiedFilePrefix(root, "short.mkv", 4); !errors.Is(err, errMediaFileNotReady) {
+		t.Fatalf("short file error = %v, want errMediaFileNotReady", err)
 	}
 	if _, err := readVerifiedFilePrefix(root, "short.mkv", maxPartialReadBytes+1); err == nil {
 		t.Fatal("oversized read unexpectedly succeeded")
