@@ -4,14 +4,14 @@
   "version": "0.1.0",
   "author": "alexbaril1410-stack",
   "description": "Vérifie les pistes audio et les sous-titres des releases pendant leur téléchargement.",
-  "long_description": "Forced Detect contrôle les releases dès leur arrivée dans qBittorrent. Il analysera progressivement les fichiers partiels pour identifier les pistes audio, les sous-titres et leurs indicateurs, notamment les sous-titres forcés en français. Une décision PASS, REJECT ou REVIEW sera prise avant le téléchargement complet lorsque les informations disponibles le permettent.",
+  "long_description": "Forced Detect contrôle les releases dès leur arrivée dans qBittorrent. Il analyse progressivement les fichiers partiels, compare les pistes aux exigences de langues configurées et produit une décision PASS, REJECT ou REVIEW. Les cas incertains ne sont jamais rejetés automatiquement. L'évaluation contextuelle du besoin de sous-titres forcés et la validation humaine des cas REVIEW sont encore en développement.",
   "how_it_works": [
     "Autorisez les dossiers de téléchargement qBittorrent utilisés par le serveur.",
     "Renseignez l'adresse et les identifiants de l'interface Web qBittorrent.",
     "Le plugin repère les nouveaux téléchargements et inspecte les fichiers partiels.",
     "Il valide, refuse ou met en attente une release selon les résultats."
   ],
-  "whats_new": "Première structure technique du plugin.",
+  "whats_new": "Analyse partielle Matroska/MP4 et premier moteur de décision déterministe en cours de validation.",
   "category": "Tools",
   "developers": [
     "alexbaril1410-stack"
