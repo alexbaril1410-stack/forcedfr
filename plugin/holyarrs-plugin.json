@@ -4,14 +4,14 @@
   "version": "0.1.0",
   "author": "alexbaril1410-stack",
   "description": "Vérifie les pistes audio et les sous-titres des releases pendant leur téléchargement.",
-  "long_description": "Forced Detect contrôle les releases dès leur arrivée dans qBittorrent. Il analyse progressivement les fichiers partiels, compare les pistes aux exigences de langues configurées et produit une décision PASS, REJECT ou REVIEW. Les cas incertains ne sont jamais rejetés automatiquement. L'évaluation contextuelle du besoin de sous-titres forcés et la validation humaine des cas REVIEW sont encore en développement.",
+  "long_description": "Forced Detect contrôle les releases dès leur arrivée dans qBittorrent. Il analyse progressivement les fichiers partiels, compare les pistes aux exigences configurées et peut utiliser une IA facultative pour estimer si des sous-titres forcés sont nécessaires. PASS laisse le téléchargement suivre son cours, REJECT demande à HolyArrs de rechercher une autre release et REVIEW met le téléchargement en pause. Les cas incertains ne sont jamais rejetés automatiquement.",
   "how_it_works": [
     "Autorisez les dossiers de téléchargement qBittorrent utilisés par le serveur.",
     "Renseignez l'adresse et les identifiants de l'interface Web qBittorrent.",
-    "Le plugin repère les nouveaux téléchargements et inspecte les fichiers partiels.",
-    "Il valide, refuse ou met en attente une release selon les résultats."
+    "Configurez les langues audio et les sous-titres forcés attendus ; l'évaluation IA OpenAI reste facultative.",
+    "Le plugin inspecte les métadonnées des fichiers partiels et décide : poursuivre, refuser et rechercher une autre release, ou mettre en pause pour vérification."
   ],
-  "whats_new": "Analyse partielle Matroska/MP4 et premier moteur de décision déterministe en cours de validation.",
+  "whats_new": "Analyse partielle Matroska/MP4, moteur PASS/REJECT/REVIEW, pause pour vérification et évaluation IA facultative.",
   "category": "Tools",
   "developers": [
     "alexbaril1410-stack"
