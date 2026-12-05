@@ -128,8 +128,8 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	if _, ok := inspections.get(hash); ok {
 		t.Fatal("metadata was persisted before any piece was downloaded")
 	}
-	if !sequential || !firstLast || len(optionStore.list()) != 1 {
-		t.Fatalf("inspection modes should remain enabled while waiting: sequential=%v firstLast=%v snapshots=%+v", sequential, firstLast, optionStore.list())
+	if sequential || !firstLast || len(optionStore.list()) != 1 {
+		t.Fatalf("inspection should preserve sequential mode and prioritize first/last pieces while waiting: sequential=%v firstLast=%v snapshots=%+v", sequential, firstLast, optionStore.list())
 	}
 	pieceState = 2
 	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections, optionStore); err != nil {
