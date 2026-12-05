@@ -23,6 +23,15 @@ type qBittorrentClient struct {
  version string
 }
 
+type qBittorrentFile struct {
+ Index int `json:"index"`
+ Name string `json:"name"`
+ Size int64 `json:"size"`
+ Progress float64 `json:"progress"`
+ Priority int `json:"priority"`
+ IsSeed bool `json:"is_seed"`
+ PieceRange []int `json:"piece_range"`
+}
 type qBittorrentTorrent struct {
  Hash string `json:"hash"`
  Name string `json:"name"`
@@ -93,4 +102,14 @@ func (c *qBittorrentClient) torrentByHash(ctx context.Context, hash string) (qBi
   if strings.EqualFold(row.Hash, hash) { return row, nil }
  }
  return qBittorrentTorrent{}, fmt.Errorf("HolyArrs torrent hash was not found in qBittorrent")
+}
+
+func (c *qBittorrentClient) torrentFiles(ctx context.Context, hash string) ([]qBittorrentFile, error) {
+ if err := c.ensureLogin(ctx); err != nil { return nil, err }
+ values := url.Values{"hash": []string{strings.ToLower(strings.TrimSpace(hash))}}
+ body, err := c.request(ctx, http.MethodGet, "/api/v2/torrents/files?"+values.Encode(), nil, "")
+ if err != nil { return nil, err }
+ var files []qBittorrentFile
+ if err := json.Unmarshal(body, &files); err != nil { return nil, fmt.Errorf("decode qBittorrent file list: %w", err) }
+ return files, nil
 }
