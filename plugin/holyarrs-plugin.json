@@ -9,7 +9,7 @@
     "Autorisez les dossiers de téléchargement qBittorrent utilisés par le serveur.",
     "Renseignez l'adresse et les identifiants de l'interface Web qBittorrent.",
     "Configurez les langues audio et les sous-titres forcés attendus ; l'évaluation IA OpenAI reste facultative.",
-    "En mode observe, les décisions sont enregistrées sans action sur le téléchargement. En mode enforce, le plugin poursuit, refuse et recherche une autre release, ou met en pause pour vérification. Les décisions REVIEW et REJECT déclenchent une alerte HolyArrs."
+    "En mode observe, les décisions sont enregistrées sans action sur le téléchargement. En mode enforce, le plugin poursuit, refuse et recherche une autre release, ou met en pause pour vérification. Les décisions REVIEW et REJECT déclenchent une alerte HolyArrs. Une page de suivi des inspections est disponible dans le menu Plugins."
   ],
   "whats_new": "Analyse partielle Matroska/MP4, moteur PASS/REJECT/REVIEW, pause pour vérification et évaluation IA facultative.",
   "category": "Tools",
