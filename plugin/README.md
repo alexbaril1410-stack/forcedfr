@@ -59,3 +59,38 @@ Ces composants sont testés avec des données synthétiques et la CI, et le pipe
 ## Historique des décisions
 
 Chaque dossier d'inspection conserve maintenant un historique des changements d'état : résultat d'analyse, décision PASS/REJECT/REVIEW, motifs et état de l'action HolyArrs (en attente, appliquée ou mise en pause). Les transitions identiques rejouées par la réconciliation ne créent pas de doublons. L'historique est enregistré avec le dossier dans `inspections.json`, de façon atomique, et les 100 dernières transitions par torrent sont conservées. Cette trace est destinée au diagnostic et à la future interface de suivi ; elle ne permet pas encore de valider ou reprendre un téléchargement depuis l'interface du plugin.
+
+
+## Volumes et correspondance des chemins
+
+HolyArrs peut autoriser jusqu'à dix dossiers de téléchargement en lecture seule. Le premier est transmis au plugin sous `HOLYARRS_PLUGIN_FOLDER_DOWNLOADS`, puis les suivants sous `HOLYARRS_PLUGIN_FOLDER_DOWNLOADS_2` à `HOLYARRS_PLUGIN_FOLDER_DOWNLOADS_10`. Chaque dossier doit être monté dans le conteneur du plugin et son chemin doit correspondre à celui configuré dans les permissions de l'extension. Les volumes secondaires sont facultatifs ; un volume non configuré n'est pas considéré comme autorisé.
+
+Si qBittorrent et le plugin ne voient pas les téléchargements au même emplacement, utiliser une ligne par correspondance dans le réglage `qbittorrent_path_mappings` :
+
+```text
+/chemin/vu/par/qbittorrent=/chemin/autorise/dans/le/plugin
+```
+
+La partie gauche doit être le chemin absolu renvoyé par qBittorrent. La partie droite doit être un chemin absolu situé dans l'un des dossiers autorisés ci-dessus. La correspondance la plus précise est prioritaire. Une destination hors des volumes autorisés est refusée. Si les deux conteneurs partagent déjà le même chemin, aucune correspondance n'est nécessaire.
+
+## Diagnostics au démarrage
+
+Au démarrage, Forced Detect vérifie séparément :
+- la présence de l'adresse et du jeton internes HolyArrs ;
+- la disponibilité en lecture/écriture du dossier de données (où sont conservés les files d'attente et historiques) ;
+- la présence et la possibilité de parcourir chaque volume de téléchargement ;
+- la syntaxe et la sécurité des correspondances de chemins ;
+- la présence d'une adresse Web API qBittorrent valide et des identifiants.
+
+Il effectue également une première vérification distante : lecture de la liste des téléchargements HolyArrs et authentification qBittorrent avec lecture de la version Web API. En cas d'échec, le plugin continue de démarrer et réessaie lors des traitements/réconciliations suivants ; les contrôles ne déclenchent aucun refus de release à eux seuls.
+
+| Message / situation | Vérification à effectuer |
+|---|---|
+| Volume absent ou non accessible | Vérifier le montage du dossier dans les permissions HolyArrs, le chemin du conteneur et les droits de lecture |
+| Correspondance invalide | Vérifier le format absolu `source=destination` et que la destination est dans un volume autorisé |
+| Hôte qBittorrent inaccessible | Autoriser l'hôte et le port qBittorrent dans les permissions réseau HolyArrs ; vérifier l'adresse, le port, le réseau Docker et l'activation de l'interface Web |
+| Authentification qBittorrent refusée | Vérifier le nom d'utilisateur et le mot de passe dans les réglages du plugin |
+| API HolyArrs inaccessible | Vérifier le jeton injecté par HolyArrs et l'accès à son API interne |
+| Dossier de données non inscriptible | Vérifier le montage et les droits du dossier de données du plugin |
+
+Les diagnostics ne consignent pas les mots de passe, les jetons ni les cookies. Les messages relatifs aux volumes identifient leur numéro de configuration, pas leur chemin local.
