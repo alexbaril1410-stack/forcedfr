@@ -113,3 +113,79 @@ func TestPendingRejectActionIsAppliedOnlyOnce(t *testing.T) {
 		t.Fatalf("remove action called %d times, want exactly once", actionCalls)
 	}
 }
+
+
+func TestPauseDownloadPausesActiveCandidateForReview(t *testing.T) {
+	pauseCalls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/downloads/view":
+			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{ID: 42, Active: true, State: "downloading"}}})
+		case "/api/v1/downloads/42/pause":
+			pauseCalls++
+			if r.Method != http.MethodPost {
+				t.Errorf("method = %s, want POST", r.Method)
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"ok":true}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	client, err := newHolyArrsClient(server.URL, "holy-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := client.pauseDownload(context.Background(), 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state != "paused_for_review" || pauseCalls != 1 {
+		t.Fatalf("state=%q pauseCalls=%d", state, pauseCalls)
+	}
+}
+
+func TestPauseDownloadDoesNotChangeAlreadyPausedDownload(t *testing.T) {
+	pauseCalls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/downloads/view" {
+			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{ID: 42, Active: true, State: "paused"}}})
+			return
+		}
+		if r.URL.Path == "/api/v1/downloads/42/pause" {
+			pauseCalls++
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+	client, err := newHolyArrsClient(server.URL, "holy-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := client.pauseDownload(context.Background(), 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state != "already_paused" || pauseCalls != 0 {
+		t.Fatalf("state=%q pauseCalls=%d", state, pauseCalls)
+	}
+}
+
+func TestPauseDownloadLeavesInactiveDownloadAlone(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{ID: 42, Active: false, State: "completed"}}})
+	}))
+	defer server.Close()
+	client, err := newHolyArrsClient(server.URL, "holy-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := client.pauseDownload(context.Background(), 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state != "not_active" {
+		t.Fatalf("state = %q, want not_active", state)
+	}
+}
