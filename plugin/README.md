@@ -4,12 +4,11 @@ Plugin HolyArrs destiné à contrôler les pistes audio et les sous-titres d'une
 
 ## État actuel
 
-Le plugin dispose maintenant d'un client HTTP HolyArrs authentifié, lit la vue des téléchargements, corrèle un événement `download.grab` à une ligne active par identifiant de titre (et, pour les séries, par recoupement des identifiants d'épisodes), puis interroge qBittorrent par empreinte. La session qBittorrent utilise le cookie Web API. La réconciliation périodique interroge actuellement HolyArrs et compte les torrents actifs ; elle ne restaure pas encore à elle seule une analyse interrompue. **Le contrôle des chemins, la lecture des pièces, l'analyse média et les décisions ne sont pas encore implémentés.** Le plugin ne doit pas être utilisé en production.
+Le plugin dispose maintenant d'un client HTTP HolyArrs authentifié, lit la vue des téléchargements, corrèle un événement `download.grab` à une ligne active par identifiant de titre (et, pour les séries, par recoupement des identifiants d'épisodes), puis interroge qBittorrent par empreinte. La session qBittorrent utilise le cookie Web API. La réconciliation périodique inventorie les torrents actifs et réessaie les événements `download.grab` conservés après une panne temporaire ; elle ne reconstitue pas encore à elle seule les événements qui auraient été perdus. **Le contrôle des chemins, la lecture des pièces, l'analyse média et les décisions ne sont pas encore implémentés.** Le plugin ne doit pas être utilisé en production.
 
 ## Configuration prévue
 
 - Jusqu'à dix volumes de téléchargement qBittorrent, autorisés en lecture seule dans les permissions du plugin.
-- Les hôtes qBittorrent doivent être explicitement autorisés dans les permissions réseau de HolyArrs ; aucun hôte n'est présumé.
 - Adresse de l'interface Web qBittorrent.
 - Identifiant et mot de passe qBittorrent, enregistrés dans les réglages sécurisés de HolyArrs.
 - Hôte qBittorrent ajouté à la liste des hôtes autorisés par HolyArrs.
@@ -31,4 +30,4 @@ Le chemin choisi dans les permissions doit correspondre à un chemin réellement
 
 ## Développement
 
-Voir la feuille de route du projet dans le dépôt principal. Les commandes de validation seront ajoutées au fur et à mesure de l'implémentation.
+Voir `ROADMAP.md` pour le suivi détaillé. Des tests unitaires couvrent la corrélation des téléchargements, la session qBittorrent et la file de reprises ; leur exécution sur cette version reste à confirmer avant de valider le lot.
