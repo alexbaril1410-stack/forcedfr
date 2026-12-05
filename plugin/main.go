@@ -184,6 +184,18 @@ func main() {
 					log.Printf("could not clear pending grab event %d: %v", ev.ID, err)
 				}
 			}
+			for _, record := range inspections.list() {
+				if record.ActionState != "pending" && record.ActionState != "review_pause_pending" {
+					continue
+				}
+				if !inspections.lock(record.Hash) {
+					continue
+				}
+				if err := applyPendingDecisionAction(reconcileCtx, api, inspections, record); err != nil {
+					log.Printf("pending decision action for download %d will be retried: %v", record.DownloadID, err)
+				}
+				inspections.end(record.Hash)
+			}
 			cancel()
 		}
 	}
