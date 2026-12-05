@@ -21,8 +21,7 @@ func TestParseMP4MetadataExtractsVideoAudioAndForcedSubtitle(t *testing.T) {
 	subtitleEntry := mp4BoxBytes("tx3g", make([]byte, 32))
 	trackVideo := mp4TrackBytes("vide", "fra", videoEntry)
 	trackAudio := mp4TrackBytes("soun", "eng", audioEntry)
-	trackSubtitle := mp4TrackBytes("sbtl", "fra", subtitleEntry)
-	trackSubtitle = append(trackSubtitle, mp4BoxBytes("udta", []byte("forced-subtitle"))...)
+	trackSubtitle := mp4TrackBytesWithExtra("sbtl", "fra", subtitleEntry, mp4BoxBytes("udta", []byte("forced-subtitle")))
 	moov := mp4BoxBytes("moov", append(append(trackVideo, trackAudio...), trackSubtitle...))
 	data := append(mp4BoxBytes("ftyp", []byte("isom")), moov...)
 
@@ -73,6 +72,10 @@ func mp4BoxBytes(kind string, payload []byte) []byte {
 }
 
 func mp4TrackBytes(handler, language string, sampleEntry []byte) []byte {
+	return mp4TrackBytesWithExtra(handler, language, sampleEntry, nil)
+}
+
+func mp4TrackBytesWithExtra(handler, language string, sampleEntry []byte, extra []byte) []byte {
 	languageCode := uint16(language[0]-0x60)<<10 | uint16(language[1]-0x60)<<5 | uint16(language[2]-0x60)
 	mdhd := make([]byte, 22)
 	binary.BigEndian.PutUint32(mdhd[12:16], 1000)
@@ -86,5 +89,5 @@ func mp4TrackBytes(handler, language string, sampleEntry []byte) []byte {
 	stbl := mp4BoxBytes("stbl", mp4BoxBytes("stsd", stsd))
 	minf := mp4BoxBytes("minf", stbl)
 	mdia := mp4BoxBytes("mdia", append(append(mp4BoxBytes("mdhd", mdhd), mp4BoxBytes("hdlr", hdlr)...), minf...))
-	return mp4BoxBytes("trak", mdia)
+	return mp4BoxBytes("trak", append(mdia, extra...))
 }
