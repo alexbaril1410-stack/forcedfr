@@ -37,13 +37,13 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Vérifier les variables d’environnement officielles `HOLYARRS_PLUGIN_TARGET` et `HOLYARRS_PLUGIN_TOKEN` (adresse locale et jeton Bearer renouvelé à chaque démarrage).
 - [x] Implémenter le socle du client HTTP HolyArrs avec authentification Bearer, délai maximal et limite de taille de réponse.
 - [x] Décoder la réponse de `/api/v1/downloads/view` et lire les lignes de téléchargements actives.
-- [x] Corréler `download.grab` à une ligne active par titre et, pour les séries, par identifiants de Slots ; refuser les correspondances multiples.
-- [x] Ajouter une première réconciliation périodique de la liste des téléchargements actifs (inventaire uniquement ; reprise de traitement encore à faire).
+- [ ] Corréler `download.grab` à une ligne active par titre et, pour les séries, par identifiants de Slots ; refuser les correspondances multiples (code et tests ajoutés, exécution à confirmer).
+- [ ] Ajouter une première réconciliation périodique de la liste des téléchargements actifs et une file persistante de reprises `download.grab` (code et tests ajoutés, exécution à confirmer).
 - [ ] Tester les cas de redémarrage et d'événements manqués.
 
 ### Lot 2 — Connexion qBittorrent
-- [x] Implémenter l'authentification Web API et la gestion de session/cookie.
-- [x] Lire la version de qBittorrent et retrouver un torrent par son empreinte.
+- [ ] Implémenter l'authentification Web API et la gestion de session/cookie (code et test d'intégration simulé ajoutés, exécution à confirmer).
+- [ ] Lire la version de qBittorrent et retrouver un torrent par son empreinte (code et test simulé ajoutés, exécution à confirmer).
 - [ ] Vérifier les capacités disponibles selon la version installée.
 - [ ] Faire correspondre les chemins qBittorrent aux volumes autorisés visibles par le plugin.
 - [ ] Lire les informations torrent, fichiers, tailles, progression et état.
@@ -100,4 +100,4 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 
 ## État actuel
 
-Le socle, le client HTTP HolyArrs, la lecture des téléchargements, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. Le plugin peut identifier un téléchargement HolyArrs et demander à qBittorrent le torrent correspondant par empreinte. La réconciliation périodique est encore limitée à un inventaire des téléchargements actifs. Les chemins de stockage ne sont pas encore rapprochés, aucune priorité de pièce n'est modifiée et aucun fichier partiel n'est analysé. Les tests d'intégration réels avec une instance HolyArrs et qBittorrent restent à effectuer. Aucun usage en production.
+Le socle, le client HTTP HolyArrs, la lecture des téléchargements, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. Le plugin peut identifier un téléchargement HolyArrs et demander à qBittorrent le torrent correspondant par empreinte. La réconciliation périodique inventorie les téléchargements actifs et réessaie les événements `download.grab` conservés dans une file persistante ; la reconstruction complète après perte d'événements reste à terminer. Les chemins de stockage ne sont pas encore rapprochés, aucune priorité de pièce n'est modifiée et aucun fichier partiel n'est analysé. Les tests d'intégration réels avec une instance HolyArrs et qBittorrent restent à effectuer. Aucun usage en production.
