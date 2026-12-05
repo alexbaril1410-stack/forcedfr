@@ -39,6 +39,10 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 		if r.Header.Get("Authorization") != "Bearer holy-token" {
 			t.Errorf("HolyArrs authorization header missing")
 		}
+		if r.URL.Path == "/api/v1/titles/123" {
+			_, _ = w.Write([]byte(`{"id":123,"kind":"movie","name":"Example film","original_language":"en","overview":"A story with multiple languages","genres":["Drama"]}`))
+			return
+		}
 		if r.URL.Path != "/api/v1/downloads/view" {
 			http.NotFound(w, r)
 			return
@@ -128,7 +132,7 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	if !ok {
 		t.Fatal("inspection record was not persisted")
 	}
-	if record.Status != "metadata_ready" || record.Decision != decisionPass || record.DownloadID != 42 || record.Metadata.Container != "matroska" {
+	if record.Status != "metadata_ready" || record.Decision != decisionPass || record.DownloadID != 42 || record.Metadata.Container != "matroska" || record.TitleContext.OriginalLanguage == nil || *record.TitleContext.OriginalLanguage != "en" {
 		t.Fatalf("inspection record = %+v", record)
 	}
 	if len(record.Metadata.Tracks) != 2 || record.Metadata.Tracks[0].Language != "fra" {
