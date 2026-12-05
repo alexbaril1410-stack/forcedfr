@@ -83,8 +83,14 @@ func (s *inspectionStore) put(record inspectionRecord) error {
 	if record.CapturedAt.IsZero() {
 		record.CapturedAt = time.Now().UTC()
 	}
+	previous, hadPrevious := s.records[key]
 	s.records[key] = record
 	if err := s.saveLocked(); err != nil {
+		if hadPrevious {
+			s.records[key] = previous
+		} else {
+			delete(s.records, key)
+		}
 		return err
 	}
 	return nil
