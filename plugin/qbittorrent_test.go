@@ -143,3 +143,13 @@ func TestQBittorrentPartialInspectionRestoresOriginalModes(t *testing.T) {
  if sequential || firstLast { t.Fatalf("original settings not restored: %v %v", sequential, firstLast) }
  if _, ok := store.get(hash); ok { t.Fatal("restored snapshot should be cleared") }
 }
+
+
+func TestFilePiecePrefixDownloaded(t *testing.T) {
+ file := qBittorrentFile{PieceRange:[]int{4,8}}
+ states := []int{0,0,0,0,2,2,1,0,0}
+ if !filePiecePrefixDownloaded(states,file,2) { t.Fatal("first two file pieces should be available") }
+ if filePiecePrefixDownloaded(states,file,3) { t.Fatal("third file piece is still downloading") }
+ states[4] = 1
+ if filePiecePrefixDownloaded(states,file,1) { t.Fatal("first file piece is not complete") }
+}
