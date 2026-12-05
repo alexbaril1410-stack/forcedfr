@@ -123,6 +123,26 @@ func main() {
 	} else {
 		log.Print("qBittorrent Web API client configured")
 	}
+	if api != nil {
+		checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		active, err := api.reconcile(checkCtx)
+		cancel()
+		if err != nil {
+			log.Printf("HolyArrs connectivity check failed; verify the internal API permission and plugin token: %v", err)
+		} else {
+			log.Printf("HolyArrs connectivity check passed: %d active download(s) visible", active)
+		}
+	}
+	if qbit != nil {
+		checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		err := qbit.ensureLogin(checkCtx)
+		cancel()
+		if err != nil {
+			log.Printf("qBittorrent connectivity check failed; verify the allowed host, address, port, Web UI and credentials: %v", err)
+		} else {
+			log.Printf("qBittorrent connectivity check passed (Web API %s)", qbit.version)
+		}
+	}
 	pending := newPendingGrabStore(cfg.dataDir)
 	if err := pending.load(); err != nil {
 		log.Printf("could not load pending grab events: %v", err)
