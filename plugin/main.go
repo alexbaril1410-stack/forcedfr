@@ -126,7 +126,11 @@ func main() {
 	if err := pending.load(); err != nil {
 		log.Printf("could not load pending grab events: %v", err)
 	}
-	go readPluginEvents(ctx, os.Stdin, state, api, qbit, pending, cfg.pathResolver)
+	inspections := newInspectionStore(cfg.dataDir)
+	if err := inspections.load(); err != nil {
+		log.Printf("could not load inspection results: %v", err)
+	}
+	go readPluginEvents(ctx, os.Stdin, state, api, qbit, pending, cfg.pathResolver, inspections)
 
 	log.Printf("Forced Detect started; HolyArrs event stream connected to stdin")
 	ticker := time.NewTicker(cfg.pollInterval)
@@ -150,7 +154,7 @@ func main() {
 			}
 			log.Printf("HolyArrs reconciliation: %d active torrent download(s)", active)
 			for _, ev := range pending.list() {
-				if err := handlePluginEvent(reconcileCtx, ev, api, qbit, cfg.pathResolver); err != nil {
+				if err := handlePluginEvent(reconcileCtx, ev, api, qbit, cfg.pathResolver, inspections); err != nil {
 					log.Printf("pending grab event %d still waiting: %v", ev.ID, err)
 					continue
 				}
