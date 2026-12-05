@@ -174,7 +174,9 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		}
 		contentPath := torrent.ContentPath
 		if contentPath == "" {
-			contentPath = filepath.Join(torrent.SavePath, torrent.Name)
+			// Older qBittorrent versions may omit content_path. Validate the
+			// save directory only; do not guess the content root from the display name.
+			contentPath = torrent.SavePath
 		}
 		if _, err := paths.resolve(contentPath); err != nil {
 			return fmt.Errorf("map qBittorrent content path: %w", err)
