@@ -113,8 +113,9 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	}
 	t.Setenv("HOLYARRS_PLUGIN_SETTING_REQUIRED_AUDIO_LANGUAGES", "fra")
 	t.Setenv("HOLYARRS_PLUGIN_SETTING_REQUIRED_FORCED_SUBTITLE_LANGUAGES", "fra")
-	inspections := newInspectionStore(t.TempDir())
-	optionStore := newTorrentOptionStore(t.TempDir())
+	dataDir := t.TempDir()
+	inspections := newInspectionStore(dataDir)
+	optionStore := newTorrentOptionStore(dataDir)
 	if err := optionStore.load(); err != nil {
 		t.Fatal(err)
 	}
@@ -131,6 +132,22 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	if sequential || !firstLast || len(optionStore.list()) != 1 {
 		t.Fatalf("inspection should preserve sequential mode and prioritize first/last pieces while waiting: sequential=%v firstLast=%v snapshots=%+v", sequential, firstLast, optionStore.list())
 	}
+
+	// Simulate a process restart while the media prefix is still incomplete.
+	// Both the pending inspection result and the original qBittorrent options
+	// must survive so the next delivery can safely continue the same pipeline.
+	inspections = newInspectionStore(dataDir)
+	if err := inspections.load(); err != nil {
+		t.Fatalf("reload inspection store after restart: %v", err)
+	}
+	optionStore = newTorrentOptionStore(dataDir)
+	if err := optionStore.load(); err != nil {
+		t.Fatalf("reload qBittorrent option snapshots after restart: %v", err)
+	}
+	if _, ok := optionStore.get(hash); !ok {
+		t.Fatal("qBittorrent option snapshot was lost across restart")
+	}
+
 	pieceState = 2
 	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections, optionStore); err != nil {
 		t.Fatal(err)
