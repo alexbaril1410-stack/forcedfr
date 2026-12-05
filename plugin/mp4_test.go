@@ -11,6 +11,7 @@ func TestParseMP4MetadataExtractsVideoAudioAndForcedSubtitle(t *testing.T) {
 	binary.BigEndian.PutUint16(videoEntryPayload[24:26], 1920)
 	binary.BigEndian.PutUint16(videoEntryPayload[26:28], 1080)
 	videoEntryPayload = append(videoEntryPayload, mp4BoxBytes("colr", append([]byte("nclx"), 0, 9, 0, 16, 0, 9, 0x80))...)
+	videoEntryPayload = append(videoEntryPayload, mp4BoxBytes("dvcC", []byte{1, 2})...)
 	videoEntry := mp4BoxBytes("hvc1", videoEntryPayload)
 
 	audioEntryPayload := make([]byte, 28)
@@ -22,17 +23,21 @@ func TestParseMP4MetadataExtractsVideoAudioAndForcedSubtitle(t *testing.T) {
 	trackVideo := mp4TrackBytes("vide", "fra", videoEntry)
 	trackAudio := mp4TrackBytes("soun", "eng", audioEntry)
 	trackSubtitle := mp4TrackBytesWithExtra("sbtl", "fra", subtitleEntry, mp4BoxBytes("udta", []byte("forced-subtitle")))
-	moov := mp4BoxBytes("moov", append(append(trackVideo, trackAudio...), trackSubtitle...))
+	mvhd := make([]byte, 20)
+	binary.BigEndian.PutUint32(mvhd[12:16], 1000)
+	binary.BigEndian.PutUint32(mvhd[16:20], 120000)
+	moovPayload := append(mp4BoxBytes("mvhd", mvhd), append(append(trackVideo, trackAudio...), trackSubtitle...)...)
+	moov := mp4BoxBytes("moov", moovPayload)
 	data := append(mp4BoxBytes("ftyp", []byte("isom")), moov...)
 
 	got, err := parseMP4Metadata(data)
 	if err != nil {
 		t.Fatalf("parseMP4Metadata() error = %v", err)
 	}
-	if got.Container != "mp4" || len(got.Tracks) != 3 {
+	if got.Container != "mp4" || len(got.Tracks) != 3 || got.DurationSeconds != 120 {
 		t.Fatalf("metadata = %+v", got)
 	}
-	if got.Tracks[0].Type != 1 || got.Tracks[0].CodecID != "hvc1" || got.Tracks[0].Width != 1920 || got.Tracks[0].Height != 1080 || got.Tracks[0].TransferCharacteristics != 16 {
+	if got.Tracks[0].Type != 1 || got.Tracks[0].CodecID != "hvc1" || got.Tracks[0].Width != 1920 || got.Tracks[0].Height != 1080 || got.Tracks[0].TransferCharacteristics != 16 || !got.Tracks[0].DolbyVision {
 		t.Fatalf("video track = %+v", got.Tracks[0])
 	}
 	if got.Tracks[1].Type != 2 || got.Tracks[1].Channels != 2 || got.Tracks[1].SampleRate != 48000 || got.Tracks[1].Language != "eng" {
