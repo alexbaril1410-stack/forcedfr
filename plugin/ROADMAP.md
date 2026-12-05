@@ -104,7 +104,8 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [ ] Tester l'ajout d'hôtes qBittorrent dans les autorisations réseau HolyArrs.
 - [ ] Expliquer les erreurs de connexion et d'accès aux dossiers.
 - [ ] Journaliser les décisions, raisons et étapes sans données sensibles.
-- [ ] Prévoir des réglages de seuils et un mode observation sans action destructive.
+- [x] Ajouter un mode observation sans action distante (par défaut) et un mode enforcement explicite ; les décisions en attente sont rejouées au changement vers enforcement.
+- [ ] Prévoir des réglages de seuils supplémentaires et une interface de suivi des décisions.
 
 ### Lot 8 — Validation et publication
 - [x] Tests unitaires et tests simulés d'intégration HolyArrs/qBittorrent (CI réussie avec `go vet`, `go test -race` et validation JSON du manifeste) ; les essais contre les instances réelles restent à faire.
