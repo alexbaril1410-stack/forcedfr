@@ -23,6 +23,9 @@ func TestQBittorrentClientLogsInAndFindsTorrentByHash(t *testing.T) {
   case "/api/v2/torrents/info":
    if _, err := r.Cookie("SID"); err != nil { t.Fatal("missing session cookie") }
    _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash:hash, Name:"Test torrent", Progress:0.2}})
+  case "/api/v2/torrents/files":
+   if _, err := r.Cookie("SID"); err != nil { t.Fatal("missing session cookie") }
+   _ = json.NewEncoder(w).Encode([]qBittorrentFile{{Index:0, Name:"Film.mkv", Size:1000, Progress:0.2, Priority:1, PieceRange:[]int{0,12}}})
   default:
    http.NotFound(w,r)
   }
@@ -33,4 +36,7 @@ func TestQBittorrentClientLogsInAndFindsTorrentByHash(t *testing.T) {
  got, err := client.torrentByHash(context.Background(), hash)
  if err != nil { t.Fatal(err) }
  if got.Hash != hash || got.Progress != 0.2 { t.Fatalf("torrent %+v", got) }
+ files, err := client.torrentFiles(context.Background(), hash)
+ if err != nil { t.Fatal(err) }
+ if len(files) != 1 || files[0].Name != "Film.mkv" || files[0].PieceRange[1] != 12 { t.Fatalf("files %+v", files) }
 }
