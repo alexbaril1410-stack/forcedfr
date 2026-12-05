@@ -1,7 +1,7 @@
 package main
 
 import (
-	"path/filepath"
+
 	"testing"
 )
 
@@ -22,9 +22,6 @@ func TestInspectionStorePersistsRecords(t *testing.T) {
 	got, ok := reloaded.get("abcdef")
 	if !ok || got.EventID != 12 || got.DownloadID != 34 || got.Metadata.Container != "matroska" {
 		t.Fatalf("record = %+v, found=%v", got, ok)
-	}
-	if _, err := filepath.Abs(dir); err != nil {
-		t.Fatal(err)
 	}
 }
 
