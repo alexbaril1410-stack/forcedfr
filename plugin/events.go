@@ -93,7 +93,7 @@ func (s *eventState) commit(id int64) error {
 	return nil
 }
 
-func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient, qbit *qBittorrentClient) {
+func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient, qbit *qBittorrentClient, pending *pendingGrabStore) {
 	scanner := bufio.NewScanner(input)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 
@@ -127,8 +127,10 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 		}
 
 		if err := handlePluginEvent(ctx, ev, api, qbit); err != nil {
-			log.Printf("event %d (%s) was not acknowledged: %v", ev.ID, ev.Event, err)
-			continue
+			log.Printf("event %d (%s) will be retried: %v", ev.ID, ev.Event, err)
+			if ev.Event != "download.grab" || pending.put(ev) != nil {
+				continue
+			}
 		}
 		if err := state.commit(ev.ID); err != nil {
 			log.Printf("could not persist event checkpoint %d: %v", ev.ID, err)
