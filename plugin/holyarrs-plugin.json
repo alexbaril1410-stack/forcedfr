@@ -173,6 +173,13 @@
       "type": "number",
       "default": 0.8,
       "help": "En dessous de ce seuil, la décision passe en REVIEW."
+    },
+    {
+      "key": "decision_mode",
+      "label": "Mode de fonctionnement",
+      "type": "text",
+      "default": "observe",
+      "help": "observe (par défaut) enregistre les décisions sans agir. enforce active les refus/recherches suivantes et la mise en pause des cas REVIEW."
     }
   ]
 }
