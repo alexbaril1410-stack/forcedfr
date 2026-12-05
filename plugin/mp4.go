@@ -16,6 +16,9 @@ type mp4Box struct {
 }
 
 func parseMP4Metadata(data []byte) (mediaMetadata, error) {
+	if int64(len(data)) > maxPartialReadBytes {
+		return mediaMetadata{}, errMalformedEBML
+	}
 	if len(data) == 0 {
 		return mediaMetadata{}, errMetadataIncomplete
 	}
@@ -76,10 +79,10 @@ func readMP4Box(data []byte, offset int) (mp4Box, error) {
 	if size < uint64(headerSize) || size > uint64(^uint(0)>>1) {
 		return mp4Box{}, errMalformedEBML
 	}
-	end := offset + int(size)
-	if end > len(data) {
+	if size > uint64(len(data)-offset) {
 		return mp4Box{}, errMetadataIncomplete
 	}
+	end := offset + int(size)
 	return mp4Box{kind: kind, payload: data[offset+headerSize : end], start: offset, end: end}, nil
 }
 
