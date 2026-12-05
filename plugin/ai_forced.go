@@ -8,6 +8,8 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -317,4 +319,33 @@ func forcedSubtitleTrackPresent(metadata mediaMetadata, targetLanguage string) b
 		}
 	}
 	return false
+}
+
+
+func forcedSubtitleLanguageFromEnvironment() string {
+	value := strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_FORCED_SUBTITLE_LANGUAGE"))
+	if value == "" {
+		return "fra"
+	}
+	return value
+}
+
+func aiConfidenceThresholdFromEnvironment() float64 {
+	value := strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_AI_CONFIDENCE_THRESHOLD"))
+	if value == "" {
+		return defaultForcedSubtitleConfidence
+	}
+	threshold, err := strconv.ParseFloat(value, 64)
+	if err != nil || math.IsNaN(threshold) || threshold < 0.5 || threshold > 1 {
+		return defaultForcedSubtitleConfidence
+	}
+	return threshold
+}
+
+func addAIReview(result decisionResult, reason string) decisionResult {
+	if result.Status == decisionPass || isNoPolicyOnlyReview(result) {
+		result.Status = decisionReview
+	}
+	result.Reasons = append(result.Reasons, reason)
+	return result
 }
