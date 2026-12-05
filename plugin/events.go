@@ -179,6 +179,10 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 			}
 			return nil
 		}
+		if !inspections.begin(matched.Hash) {
+			return fmt.Errorf("inspection for this torrent is already in progress")
+		}
+		defer inspections.end(matched.Hash)
 		torrent, err := qbit.torrentByHash(ctx, matched.Hash)
 		if err != nil {
 			return fmt.Errorf("find matching torrent in qBittorrent: %w", err)
