@@ -112,7 +112,7 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 		if ev.Event == "missed" {
 			var p missedPayload
 			if err := json.Unmarshal(ev.Payload, &p); err == nil {
-				log.Printf("HolyArrs reports missed events after id %d; a full reconciliation is required", p.After)
+				log.Printf("HolyArrs reports missed events after id %d; the periodic download inventory must run", p.After)
 			} else {
 				log.Printf("HolyArrs reports missed events; a full reconciliation is required")
 			}
