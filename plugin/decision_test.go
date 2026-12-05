@@ -84,3 +84,18 @@ func TestEvaluateMediaReviewTakesPrecedenceOverKnownMismatch(t *testing.T) {
 		t.Fatalf("decision = %+v, want REVIEW because another field is unknown", got)
 	}
 }
+
+
+func TestDecisionModeDefaultsToObserve(t *testing.T) {
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "")
+	if got := decisionModeFromEnvironment(); got != "observe" {
+		t.Fatalf("mode = %q, want observe", got)
+	}
+}
+
+func TestDecisionModeEnforceIsCaseInsensitive(t *testing.T) {
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "EnFoRcE")
+	if got := decisionModeFromEnvironment(); got != "enforce" {
+		t.Fatalf("mode = %q, want enforce", got)
+	}
+}
