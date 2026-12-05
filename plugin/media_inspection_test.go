@@ -65,3 +65,34 @@ func TestInspectMP4FileFindsMoovAtEndUsingVerifiedSuffix(t *testing.T) {
 		t.Fatalf("readBytes = %d, want prefix and suffix reads", readBytes)
 	}
 }
+
+
+func TestInspectMediaFileDispatchesByContainerExtension(t *testing.T) {
+	root := t.TempDir()
+	track := ebmlElementBytes(0xAE,
+		ebmlElementBytes(0x83, []byte{2}),
+		ebmlElementBytes(0x86, []byte("A_AAC")),
+	)
+	tracks := ebmlElementBytes(0x1654AE6B, track)
+	segment := append([]byte{0x18, 0x53, 0x80, 0x67, 0xFF}, tracks...)
+	data := append(ebmlElementBytes(0x1A45DFA3), segment...)
+	if err := os.WriteFile(filepath.Join(root, "film.mkv"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := qBittorrentFile{Index: 0, Name: "film.mkv", Size: int64(len(data)), PieceRange: []int{0, 0}}
+	properties := qBittorrentTorrentProperties{PieceSize: 4096, TotalSize: 4096, PiecesNum: 1}
+	metadata, _, err := inspectMediaFile(root, file.Name, []int{2}, []qBittorrentFile{file}, file, properties, maxPartialReadBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if metadata.Container != "matroska" {
+		t.Fatalf("container = %q, want matroska", metadata.Container)
+	}
+}
+
+func TestInspectMediaFileRejectsUnsupportedExtension(t *testing.T) {
+	_, _, err := inspectMediaFile("", "movie.avi", nil, nil, qBittorrentFile{Name: "movie.avi"}, qBittorrentTorrentProperties{}, maxPartialReadBytes)
+	if !errors.Is(err, errUnsupportedContainer) {
+		t.Fatalf("error = %v, want errUnsupportedContainer", err)
+	}
+}
