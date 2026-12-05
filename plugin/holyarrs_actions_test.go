@@ -189,3 +189,52 @@ func TestPauseDownloadLeavesInactiveDownloadAlone(t *testing.T) {
 		t.Fatalf("state = %q, want not_active", state)
 	}
 }
+
+
+func TestPendingReviewActionPausesAndPersistsOnlyOnce(t *testing.T) {
+	pauseCalls := 0
+	paused := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/downloads/view":
+			state := "downloading"
+			if paused {
+				state = "paused"
+			}
+			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{ID: 42, Active: true, State: state}}})
+		case "/api/v1/downloads/42/pause":
+			pauseCalls++
+			paused = true
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"ok":true}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	client, err := newHolyArrsClient(server.URL, "holy-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := newInspectionStore(t.TempDir())
+	record := inspectionRecord{
+		EventID: 9, DownloadID: 42, Hash: "reviewhash",
+		Status: "metadata_ready", Decision: decisionReview, ActionState: "review_pause_pending",
+	}
+	if err := store.put(record); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyPendingDecisionAction(context.Background(), client, store, record); err != nil {
+		t.Fatal(err)
+	}
+	saved, ok := store.get("reviewhash")
+	if !ok || saved.ActionState != "paused_for_review" {
+		t.Fatalf("saved review record = %+v, found=%v", saved, ok)
+	}
+	if err := applyPendingDecisionAction(context.Background(), client, store, saved); err != nil {
+		t.Fatal(err)
+	}
+	if pauseCalls != 1 {
+		t.Fatalf("pause action called %d times, want exactly once", pauseCalls)
+	}
+}
