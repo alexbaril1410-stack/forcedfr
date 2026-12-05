@@ -1,6 +1,7 @@
 package main
 
-import (\n\t"fmt"
+import (
+	"fmt"
 
 	"testing"
 )
