@@ -74,6 +74,7 @@ func TestRejectDownloadDoesNotRepeatWhenDownloadIsNoLongerActive(t *testing.T) {
 
 
 func TestPendingRejectActionIsAppliedOnlyOnce(t *testing.T) {
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "enforce")
 	actionCalls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -192,6 +193,7 @@ func TestPauseDownloadLeavesInactiveDownloadAlone(t *testing.T) {
 
 
 func TestPendingReviewActionPausesAndPersistsOnlyOnce(t *testing.T) {
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "enforce")
 	pauseCalls := 0
 	paused := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -236,5 +238,38 @@ func TestPendingReviewActionPausesAndPersistsOnlyOnce(t *testing.T) {
 	}
 	if pauseCalls != 1 {
 		t.Fatalf("pause action called %d times, want exactly once", pauseCalls)
+	}
+}
+
+
+func TestPendingDecisionActionsRemainInactiveInObserveMode(t *testing.T) {
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "observe")
+	actionCalls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		actionCalls++
+		http.Error(w, "unexpected action", http.StatusInternalServerError)
+	}))
+	defer server.Close()
+	client, err := newHolyArrsClient(server.URL, "holy-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := newInspectionStore(t.TempDir())
+	reject := inspectionRecord{EventID: 1, DownloadID: 41, Hash: "reject", Status: "metadata_ready", Decision: decisionReject, ActionState: "pending"}
+	review := inspectionRecord{EventID: 2, DownloadID: 42, Hash: "review", Status: "metadata_ready", Decision: decisionReview, ActionState: "review_pause_pending"}
+	for _, record := range []inspectionRecord{reject, review} {
+		if err := store.put(record); err != nil {
+			t.Fatal(err)
+		}
+		if err := applyPendingDecisionAction(context.Background(), client, store, record); err != nil {
+			t.Fatal(err)
+		}
+		saved, ok := store.get(record.Hash)
+		if !ok || saved.ActionState != record.ActionState {
+			t.Fatalf("observe mode changed action state: %+v", saved)
+		}
+	}
+	if actionCalls != 0 {
+		t.Fatalf("observe mode made %d remote action calls", actionCalls)
 	}
 }
