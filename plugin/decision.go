@@ -204,3 +204,13 @@ func trackLanguage(track mediaTrackMetadata) string {
 	}
 	return canonicalLanguage(track.Language)
 }
+
+
+// Decision actions are disabled by default until the operator explicitly
+// switches the plugin to enforce mode.
+func decisionModeFromEnvironment() string {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE")), "enforce") {
+		return "enforce"
+	}
+	return "observe"
+}
