@@ -130,7 +130,20 @@ func main() {
 	if err := inspections.load(); err != nil {
 		log.Printf("could not load inspection results: %v", err)
 	}
-	go readPluginEvents(ctx, os.Stdin, state, api, qbit, pending, cfg.pathResolver, inspections)
+	optionStore := newTorrentOptionStore(cfg.dataDir)
+	if err := optionStore.load(); err != nil {
+		log.Printf("could not load qBittorrent option snapshots: %v", err)
+	}
+	if qbit != nil {
+		for _, snapshot := range optionStore.list() {
+			restoreCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+			if err := qbit.restorePartialInspection(restoreCtx, snapshot.Hash, optionStore); err != nil {
+				log.Printf("could not restore interrupted qBittorrent inspection for hash %q: %v", snapshot.Hash, err)
+			}
+			cancel()
+		}
+	}
+	go readPluginEvents(ctx, os.Stdin, state, api, qbit, pending, cfg.pathResolver, inspections, optionStore)
 
 	log.Printf("Forced Detect started; HolyArrs event stream connected to stdin")
 	ticker := time.NewTicker(cfg.pollInterval)
@@ -139,6 +152,15 @@ func main() {
 	for {
 		select {
 		case <-ctx.Done():
+			if qbit != nil {
+				restoreCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				for _, snapshot := range optionStore.list() {
+					if err := qbit.restorePartialInspection(restoreCtx, snapshot.Hash, optionStore); err != nil {
+						log.Printf("could not restore qBittorrent settings during shutdown for hash %q: %v", snapshot.Hash, err)
+					}
+				}
+				cancel()
+			}
 			log.Print("stopping")
 			return
 		case <-ticker.C:
@@ -154,7 +176,7 @@ func main() {
 			}
 			log.Printf("HolyArrs reconciliation: %d active torrent download(s)", active)
 			for _, ev := range pending.list() {
-				if err := handlePluginEvent(reconcileCtx, ev, api, qbit, cfg.pathResolver, inspections); err != nil {
+				if err := handlePluginEvent(reconcileCtx, ev, api, qbit, cfg.pathResolver, inspections, optionStore); err != nil {
 					log.Printf("pending grab event %d still waiting: %v", ev.ID, err)
 					continue
 				}
