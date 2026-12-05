@@ -222,7 +222,7 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		}
 		metadata, readBytes, err := inspectMediaFile(root, relativeName, states, files, mainVideo, properties, 16<<20)
 		if err != nil {
-			if errors.Is(err, errMetadataIncomplete) {
+			if errors.Is(err, errMetadataIncomplete) || errors.Is(err, errMediaFileNotReady) {
 				return fmt.Errorf("waiting for enough verified media bytes: %w", err)
 			}
 			record.FileName = mainVideo.Name
