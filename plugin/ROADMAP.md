@@ -52,7 +52,7 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 
 ### Lot 3 — Accès partiel et stratégie de pièces
 - [x] Ajouter les commandes qBittorrent idempotentes pour activer/désactiver le téléchargement séquentiel et la priorité première/dernière pièce, avec relecture de l'état pour vérifier le résultat (tests CI réussis).
-- [x] Lire l'état des pièces et la plage de pièces associée à chaque fichier (tests CI réussis).
+- [ ] Lire l'état des pièces, la plage de pièces associée à chaque fichier et déterminer si un préfixe de pièces est entièrement téléchargé (code et tests ajoutés, CI en cours).
 - [x] Sauvegarder durablement les réglages qBittorrent initiaux avant modification et fournir leur restauration après analyse (tests CI réussis).
 - [x] Confirmer la limite de l'API : pas de commande documentée pour imposer directement une priorité arbitraire à chaque pièce ; stratégie fondée sur séquentiel, première/dernière pièce et priorité de fichier.
 - [ ] Identifier le fichier vidéo principal et ignorer les fichiers non pertinents.
