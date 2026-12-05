@@ -110,7 +110,13 @@ func main() {
 	if err := state.load(); err != nil {
 		log.Printf("could not load event checkpoint: %v", err)
 	}
-	go readPluginEvents(ctx, os.Stdin, state, api)
+	qbit, qbitErr := newQBittorrentClient(cfg.qBittorrentURL, cfg.username, cfg.password)
+	if qbitErr != nil {
+		log.Printf("qBittorrent client unavailable: %v", qbitErr)
+	} else {
+		log.Print("qBittorrent Web API client configured")
+	}
+	go readPluginEvents(ctx, os.Stdin, state, api, qbit)
 
 	log.Printf("Forced Detect started; HolyArrs event stream connected to stdin")
 	ticker := time.NewTicker(cfg.pollInterval)
