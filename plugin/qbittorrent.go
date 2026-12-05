@@ -3,6 +3,7 @@ package main
 import (
  "context"
  "encoding/json"
+ "errors"
  "fmt"
  "io"
  "net/http"
@@ -165,4 +166,39 @@ func filePieceRangeDownloaded(states []int, file qBittorrentFile) bool {
   if states[i] != 2 { return false }
  }
  return true
+}
+
+func (c *qBittorrentClient) preparePartialInspection(ctx context.Context, hash string, store *torrentOptionStore) error {
+ if store == nil { return fmt.Errorf("torrent option snapshot store is not configured") }
+ snapshot, ok := store.get(hash)
+ if !ok {
+  current, err := c.torrentByHash(ctx, hash)
+  if err != nil { return err }
+  snapshot = torrentOptionSnapshot{
+   Hash: strings.ToLower(hash),
+   SequentialDownload: current.SequentialDownload,
+   FirstLastPiecePriority: current.FirstLastPiecePriority,
+   CapturedAt: time.Now().UTC(),
+  }
+  if err := store.put(snapshot); err != nil { return fmt.Errorf("persist original qBittorrent options: %w", err) }
+ }
+ if err := c.setSequentialDownload(ctx, hash, true); err != nil { return err }
+ if err := c.setFirstLastPiecePriority(ctx, hash, true); err != nil {
+  restoreErr := c.setSequentialDownload(ctx, hash, snapshot.SequentialDownload)
+  return errors.Join(fmt.Errorf("enable first/last piece priority: %w", err), restoreErr)
+ }
+ return nil
+}
+
+func (c *qBittorrentClient) restorePartialInspection(ctx context.Context, hash string, store *torrentOptionStore) error {
+ if store == nil { return fmt.Errorf("torrent option snapshot store is not configured") }
+ snapshot, ok := store.get(hash)
+ if !ok { return nil }
+ sequentialErr := c.setSequentialDownload(ctx, hash, snapshot.SequentialDownload)
+ firstLastErr := c.setFirstLastPiecePriority(ctx, hash, snapshot.FirstLastPiecePriority)
+ if err := errors.Join(sequentialErr, firstLastErr); err != nil {
+  return fmt.Errorf("restore original qBittorrent options: %w", err)
+ }
+ if err := store.remove(hash); err != nil { return fmt.Errorf("remove restored qBittorrent snapshot: %w", err) }
+ return nil
 }
