@@ -4,7 +4,7 @@ Plugin HolyArrs destiné à contrôler les pistes audio et les sous-titres d'une
 
 ## État actuel
 
-Le plugin dispose maintenant d'un client HTTP HolyArrs authentifié, lit la vue des téléchargements, corrèle un événement `download.grab` à une ligne active par identifiant de titre (et, pour les séries, par recoupement des identifiants d'épisodes), puis interroge qBittorrent par empreinte et récupère la liste de fichiers ainsi que leurs plages de pièces déclarées. La session qBittorrent utilise le cookie Web API. La réconciliation périodique inventorie les torrents actifs et réessaie les événements `download.grab` conservés après une panne temporaire ; elle ne reconstitue pas encore à elle seule les événements qui auraient été perdus. **Le contrôle des chemins, la lecture des pièces, l'analyse média et les décisions ne sont pas encore implémentés.** Le plugin ne doit pas être utilisé en production.
+Le plugin dispose maintenant d'un client HTTP HolyArrs authentifié, lit la vue des téléchargements, corrèle un événement `download.grab` à une ligne active par identifiant de titre (et, pour les séries, par recoupement des identifiants d'épisodes), puis interroge qBittorrent par empreinte et récupère la liste de fichiers ainsi que leurs plages de pièces déclarées. La session qBittorrent utilise le cookie Web API, avec prise en charge des réponses de connexion `200 Ok.` et `204 No Content` des versions récentes. Le plugin lit aussi les plages de pièces des fichiers et l'état de chaque pièce. Des commandes idempotentes permettent d'activer/désactiver le téléchargement séquentiel et la priorité première/dernière pièce ; elles ne sont pas encore activées automatiquement tant que la sauvegarde/restauration de l'état initial n'est pas intégrée. La réconciliation périodique inventorie les torrents actifs et réessaie les événements `download.grab` conservés après une panne temporaire ; elle ne reconstitue pas encore à elle seule les événements qui auraient été perdus. **Le contrôle des chemins, la lecture des pièces, l'analyse média et les décisions ne sont pas encore implémentés.** Le plugin ne doit pas être utilisé en production.
 
 ## Configuration prévue
 
@@ -19,7 +19,7 @@ Le chemin choisi dans les permissions doit correspondre à un chemin réellement
 
 - Les événements `download.*` sont reçus sur l'entrée standard du processus (et non par un serveur ou un long-poll du plugin). Le dernier identifiant traité est conservé dans le dossier de données.
 - La vue `/api/v1/downloads/view` expose l'identifiant HolyArrs, l'identifiant du titre, l'identifiant du client torrent et l'empreinte. Une correspondance multiple est refusée plutôt que devinée.
-- La connexion qBittorrent utilise `/api/v2/auth/login`, `/api/v2/app/version`, `/api/v2/torrents/info` et `/api/v2/torrents/files` ; les cookies de session ne sont jamais journalisés.
+- La connexion qBittorrent utilise `/api/v2/auth/login`, `/api/v2/app/version`, `/api/v2/torrents/info` et `/api/v2/torrents/files` et `/api/v2/torrents/pieceStates` ; les cookies de session ne sont jamais journalisés.
 - Les événements `download.grab` non traités sont conservés dans `pending-grabs.json` et réessayés lors de la réconciliation périodique.
 - Avant d'accepter un torrent, le chemin renvoyé par qBittorrent doit être résolu vers l'un des dossiers explicitement autorisés ; toute cible extérieure est refusée.
 
