@@ -54,6 +54,9 @@ func readVerifiedFileRange(approvedRoot, relativeName string, offset, length int
 	}
 	file, err := os.Open(target)
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("%w: open downloaded file: %v", errMediaFileNotReady, err)
+		}
 		return nil, fmt.Errorf("open downloaded file: %w", err)
 	}
 	defer file.Close()
