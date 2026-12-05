@@ -48,11 +48,11 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Ajouter et valider les correspondances entre chemins qBittorrent et volumes autorisés (tests unitaires et CI réussis).
 - [x] Lire les informations torrent et les fichiers (tailles, progression, priorités, disponibilité et plages de pièces) ainsi que l'état de chaque pièce (tests CI réussis).
 - [ ] Mettre en place une réconciliation tolérante aux changements d'état.
-- [ ] Ne jamais journaliser les secrets ni les cookies.
+- [x] Ne jamais journaliser les secrets ni les cookies.
 
 ### Lot 3 — Accès partiel et stratégie de pièces
 - [x] Ajouter les commandes qBittorrent idempotentes pour activer/désactiver le téléchargement séquentiel et la priorité première/dernière pièce, avec relecture de l'état pour vérifier le résultat (tests CI réussis).
-- [ ] Lire l'état des pièces, la plage de pièces associée à chaque fichier et déterminer si un préfixe de pièces est entièrement téléchargé (code et tests ajoutés, CI en cours).
+- [x] Lire l'état des pièces, la plage de pièces associée à chaque fichier et déterminer si un préfixe de pièces est entièrement téléchargé (tests CI réussis).
 - [x] Sauvegarder durablement les réglages qBittorrent initiaux avant modification et fournir leur restauration après analyse (tests CI réussis).
 - [x] Confirmer la limite de l'API : pas de commande documentée pour imposer directement une priorité arbitraire à chaque pièce ; stratégie fondée sur séquentiel, première/dernière pièce et priorité de fichier.
 - [ ] Identifier le fichier vidéo principal et ignorer les fichiers non pertinents.
@@ -94,7 +94,7 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [ ] Prévoir des réglages de seuils et un mode observation sans action destructive.
 
 ### Lot 8 — Validation et publication
-- [x] Tests unitaires et tests simulés d'intégration HolyArrs/qBittorrent (CI réussie) ; les essais contre les instances réelles restent à faire.
+- [x] Tests unitaires et tests simulés d'intégration HolyArrs/qBittorrent (CI réussie avec `go vet`, `go test -race` et validation JSON du manifeste) ; les essais contre les instances réelles restent à faire.
 - [ ] Validation du manifeste avec les outils HolyArrs.
 - [x] Compilation CGO_ENABLED=0 pour linux/amd64, linux/arm64 et linux/arm/v7 (CI réussie).
 - [ ] Essais en environnement de test avec torrents légaux et fichiers de test.
@@ -104,4 +104,4 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 
 ## État actuel
 
-Le socle, le client HTTP HolyArrs, la lecture des téléchargements, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. Le plugin peut identifier un téléchargement HolyArrs, demander à qBittorrent le torrent correspondant par empreinte et récupérer les métadonnées de ses fichiers. La réconciliation périodique inventorie les téléchargements actifs et réessaie les événements `download.grab` conservés dans une file persistante ; la reconstruction complète après perte d'événements reste à terminer. Une première couche de correspondance des chemins qBittorrent vers les volumes autorisés est ajoutée et validée par les tests unitaires et la CI ; elle reste à confirmer dans l'environnement réel. Les réglages séquentiel et première/dernière pièce sont pilotables et leurs valeurs initiales sont sauvegardées/restaurables ; ils ne sont pas encore appliqués automatiquement. L'API qBittorrent expose l'état des pièces et les priorités de fichiers, mais pas une commande de priorité arbitraire par pièce. Aucun fichier partiel n'est encore analysé. Les tests d'intégration réels avec une instance HolyArrs et qBittorrent restent à effectuer. Aucun usage en production.
+Le socle, le client HTTP HolyArrs, la lecture des téléchargements, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. Le plugin peut identifier un téléchargement HolyArrs, demander à qBittorrent le torrent correspondant par empreinte et récupérer les métadonnées de ses fichiers. La réconciliation périodique inventorie les téléchargements actifs et réessaie les événements `download.grab` conservés dans une file persistante ; la reconstruction complète après perte d'événements reste à terminer. Une première couche de correspondance des chemins qBittorrent vers les volumes autorisés est ajoutée et validée par les tests unitaires et la CI ; elle reste à confirmer dans l'environnement réel. Les builds Linux amd64, arm64 et arm/v7 passent en CI. Les réglages séquentiel et première/dernière pièce sont pilotables et leurs valeurs initiales sont sauvegardées/restaurables ; ils ne sont pas encore appliqués automatiquement. L'API qBittorrent expose l'état des pièces et les priorités de fichiers, mais pas une commande de priorité arbitraire par pièce. Aucun fichier partiel n'est encore analysé. Les tests d'intégration réels avec une instance HolyArrs et qBittorrent restent à effectuer. Aucun usage en production.
