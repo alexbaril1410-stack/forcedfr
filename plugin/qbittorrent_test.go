@@ -11,6 +11,7 @@ import (
 func TestQBittorrentClientLogsInAndFindsTorrentByHash(t *testing.T) {
  const hash = "0123456789abcdef0123456789abcdef01234567"
  srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  if expectedReferer != "" && r.Header.Get("Referer") != expectedReferer { t.Errorf("referer = %q, want %q", r.Header.Get("Referer"), expectedReferer) }
   switch r.URL.Path {
   case "/api/v2/auth/login":
    if err := r.ParseForm(); err != nil { t.Fatal(err) }
@@ -34,6 +35,7 @@ func TestQBittorrentClientLogsInAndFindsTorrentByHash(t *testing.T) {
   }
  }))
  defer srv.Close()
+ expectedReferer = srv.URL + "/"
  client, err := newQBittorrentClient(srv.URL, "user", "pass")
  if err != nil { t.Fatal(err) }
  got, err := client.torrentByHash(context.Background(), hash)
@@ -86,6 +88,7 @@ func TestQBittorrentClientSetsAndVerifiesSequentialAndFirstLastOptions(t *testin
 
 func TestQBittorrentClientAcceptsV52NoContentLoginAndSendsReferer(t *testing.T) {
  const hash = "0123456789abcdef0123456789abcdef01234567"
+ expectedReferer := ""
  srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
   switch r.URL.Path {
   case "/api/v2/auth/login":
