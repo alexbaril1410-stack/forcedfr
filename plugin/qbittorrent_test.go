@@ -203,3 +203,50 @@ func TestQBittorrentClientReauthenticatesAfterExpiredSession(t *testing.T) {
 		t.Fatalf("torrent=%+v loginCount=%d, want successful re-authentication", torrent, loginCount)
 	}
 }
+
+
+func TestQBittorrentRestoreDiscardsSnapshotOnlyWhenTorrentIsDefinitelyGone(t *testing.T) {
+ const hash = "0123456789abcdef0123456789abcdef01234567"
+ t.Run("torrent deleted", func(t *testing.T) {
+  srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+   switch r.URL.Path {
+   case "/api/v2/auth/login":
+    _, _ = w.Write([]byte("Ok."))
+   case "/api/v2/app/version":
+    _, _ = w.Write([]byte("v5.2.0"))
+   case "/api/v2/torrents/info":
+    _, _ = w.Write([]byte("[]"))
+   default:
+    http.NotFound(w, r)
+   }
+  }))
+  defer srv.Close()
+  client, err := newQBittorrentClient(srv.URL, "user", "pass")
+  if err != nil { t.Fatal(err) }
+  store := newTorrentOptionStore(t.TempDir())
+  if err := store.put(torrentOptionSnapshot{Hash: hash, FirstLastPiecePriority: true}); err != nil { t.Fatal(err) }
+  if err := client.restorePartialInspection(context.Background(), hash, store); err != nil { t.Fatal(err) }
+  if _, ok := store.get(hash); ok { t.Fatal("snapshot for a definitely deleted torrent should be removed") }
+ })
+ t.Run("API unavailable", func(t *testing.T) {
+  srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+   switch r.URL.Path {
+   case "/api/v2/auth/login":
+    _, _ = w.Write([]byte("Ok."))
+   case "/api/v2/app/version":
+    _, _ = w.Write([]byte("v5.2.0"))
+   case "/api/v2/torrents/info":
+    http.Error(w, "temporary failure", http.StatusServiceUnavailable)
+   default:
+    http.NotFound(w, r)
+   }
+  }))
+  defer srv.Close()
+  client, err := newQBittorrentClient(srv.URL, "user", "pass")
+  if err != nil { t.Fatal(err) }
+  store := newTorrentOptionStore(t.TempDir())
+  if err := store.put(torrentOptionSnapshot{Hash: hash, FirstLastPiecePriority: true}); err != nil { t.Fatal(err) }
+  if err := client.restorePartialInspection(context.Background(), hash, store); err == nil { t.Fatal("expected transient API error") }
+  if _, ok := store.get(hash); !ok { t.Fatal("snapshot must remain when qBittorrent is unavailable") }
+ })
+}
