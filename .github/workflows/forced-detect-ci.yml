@@ -21,6 +21,9 @@ jobs:
         with:
           go-version-file: plugin/go.mod
           cache-dependency-path: plugin/go.mod
+      - name: Validate plugin manifest JSON
+        working-directory: plugin
+        run: python -m json.tool holyarrs-plugin.json > /dev/null
       - name: Format Go sources
         working-directory: plugin
         run: gofmt -w *.go
