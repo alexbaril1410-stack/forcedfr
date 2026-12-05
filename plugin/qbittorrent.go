@@ -15,6 +15,8 @@ import (
  "time"
 )
 
+var ErrQBittorrentTorrentNotFound = errors.New("qBittorrent torrent was not found")
+
 type qBittorrentHTTPError struct {
 	StatusCode int
 }
@@ -154,7 +156,7 @@ func (c *qBittorrentClient) torrentByHash(ctx context.Context, hash string) (qBi
  for _, row := range rows {
   if strings.EqualFold(row.Hash, hash) { return row, nil }
  }
- return qBittorrentTorrent{}, fmt.Errorf("HolyArrs torrent hash was not found in qBittorrent")
+ return qBittorrentTorrent{}, ErrQBittorrentTorrentNotFound
 }
 
 func (c *qBittorrentClient) torrentProperties(ctx context.Context, hash string) (qBittorrentTorrentProperties, error) {
@@ -265,6 +267,17 @@ func (c *qBittorrentClient) restorePartialInspection(ctx context.Context, hash s
  defer store.opMu.Unlock()
  snapshot, ok := store.get(hash)
  if !ok { return nil }
+ // A successful inventory request returning no matching hash proves that the
+ // torrent was removed. Its saved options no longer exist to restore, so the
+ // stale snapshot can be discarded. Any API/network error keeps it durable.
+ if _, err := c.torrentByHash(ctx, hash); errors.Is(err, ErrQBittorrentTorrentNotFound) {
+  if removeErr := store.remove(hash); removeErr != nil {
+   return fmt.Errorf("remove snapshot for deleted qBittorrent torrent: %w", removeErr)
+  }
+  return nil
+ } else if err != nil {
+  return fmt.Errorf("verify torrent before restoring original options: %w", err)
+ }
  sequentialErr := c.setSequentialDownload(ctx, hash, snapshot.SequentialDownload)
  firstLastErr := c.setFirstLastPiecePriority(ctx, hash, snapshot.FirstLastPiecePriority)
  if err := errors.Join(sequentialErr, firstLastErr); err != nil {
