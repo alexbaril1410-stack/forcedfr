@@ -88,3 +88,26 @@ func TestApplyForcedNeedAssessmentPassesWhenExpectedTrackExists(t *testing.T) {
 }
 
 func stringPointer(value string) *string { return &value }
+
+
+func TestApplyForcedNeedAssessmentCanDecideWithoutManualLanguagePolicy(t *testing.T) {
+	metadata := mediaMetadata{Tracks: []mediaTrackMetadata{{Type: 1}, {Type: 2, Language: "eng"}}}
+	base := evaluateMedia(metadata, decisionPolicy{})
+	got := applyForcedNeedAssessment(base, metadata, "fra", forcedNeedAssessment{
+		Need: forcedNeedNo, Confidence: 0.94, Reason: "Aucun indice de dialogue étranger.",
+	}, 0.8)
+	if got.Status != decisionPass {
+		t.Fatalf("decision = %+v, want PASS", got)
+	}
+}
+
+func TestApplyForcedNeedAssessmentRejectsWithoutManualPolicyWhenAIIsConfident(t *testing.T) {
+	metadata := mediaMetadata{Tracks: []mediaTrackMetadata{{Type: 1}, {Type: 2, Language: "eng"}}}
+	base := evaluateMedia(metadata, decisionPolicy{})
+	got := applyForcedNeedAssessment(base, metadata, "fra", forcedNeedAssessment{
+		Need: forcedNeedYes, Confidence: 0.96, Reason: "Le film contient des dialogues étrangers.",
+	}, 0.8)
+	if got.Status != decisionReject {
+		t.Fatalf("decision = %+v, want REJECT", got)
+	}
+}
