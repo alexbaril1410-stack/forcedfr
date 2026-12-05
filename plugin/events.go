@@ -174,16 +174,16 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if optionStore == nil {
 			return fmt.Errorf("torrent option snapshot store is not configured")
 		}
+		if !inspections.lock(matched.Hash) {
+			return fmt.Errorf("inspection or decision action for this torrent is already in progress")
+		}
+		defer inspections.end(matched.Hash)
 		if saved, ok := inspections.get(matched.Hash); ok {
 			if err := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); err != nil {
 				return fmt.Errorf("restore qBittorrent settings after saved inspection: %w", err)
 			}
 			return applyPendingDecisionAction(ctx, api, inspections, saved)
 		}
-		if !inspections.begin(matched.Hash) {
-			return fmt.Errorf("inspection for this torrent is already in progress")
-		}
-		defer inspections.end(matched.Hash)
 		torrent, err := qbit.torrentByHash(ctx, matched.Hash)
 		if err != nil {
 			return fmt.Errorf("find matching torrent in qBittorrent: %w", err)
