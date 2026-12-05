@@ -29,10 +29,11 @@ type inspectionStore struct {
 	mu sync.Mutex
 	dataDir string
 	records map[string]inspectionRecord
+	processing map[string]bool
 }
 
 func newInspectionStore(dataDir string) *inspectionStore {
-	return &inspectionStore{dataDir: dataDir, records: make(map[string]inspectionRecord)}
+	return &inspectionStore{dataDir: dataDir, records: make(map[string]inspectionRecord), processing: make(map[string]bool)}
 }
 
 func (s *inspectionStore) load() error {
@@ -121,4 +122,25 @@ func (s *inspectionStore) saveLocked() error {
 		return err
 	}
 	return nil
+}
+
+
+func (s *inspectionStore) begin(hash string) bool {
+	key := strings.ToLower(strings.TrimSpace(hash))
+	if key == "" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, exists := s.records[key]; exists || s.processing[key] {
+		return false
+	}
+	s.processing[key] = true
+	return true
+}
+
+func (s *inspectionStore) end(hash string) {
+	s.mu.Lock()
+	delete(s.processing, strings.ToLower(strings.TrimSpace(hash)))
+	s.mu.Unlock()
 }
