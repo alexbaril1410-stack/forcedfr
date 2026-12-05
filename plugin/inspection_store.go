@@ -1,0 +1,118 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+type inspectionRecord struct {
+	EventID int64 `json:"event_id"`
+	DownloadID int64 `json:"download_id"`
+	TitleID int64 `json:"title_id"`
+	Hash string `json:"hash"`
+	FileName string `json:"file_name,omitempty"`
+	FileSize int64 `json:"file_size,omitempty"`
+	ReadBytes int64 `json:"read_bytes,omitempty"`
+	Status string `json:"status"`
+	Reason string `json:"reason,omitempty"`
+	Metadata mediaMetadata `json:"metadata,omitempty"`
+	CapturedAt time.Time `json:"captured_at"`
+}
+
+type inspectionStore struct {
+	mu sync.Mutex
+	dataDir string
+	records map[string]inspectionRecord
+}
+
+func newInspectionStore(dataDir string) *inspectionStore {
+	return &inspectionStore{dataDir: dataDir, records: make(map[string]inspectionRecord)}
+}
+
+func (s *inspectionStore) load() error {
+	if s.dataDir == "" {
+		return errors.New("plugin data directory is not configured")
+	}
+	raw, err := os.ReadFile(filepath.Join(s.dataDir, "inspections.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var saved map[string]inspectionRecord
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		return fmt.Errorf("decode inspection records: %w", err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if saved == nil {
+		saved = make(map[string]inspectionRecord)
+	}
+	s.records = saved
+	return nil
+}
+
+func (s *inspectionStore) get(hash string) (inspectionRecord, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	record, ok := s.records[strings.ToLower(strings.TrimSpace(hash))]
+	return record, ok
+}
+
+func (s *inspectionStore) put(record inspectionRecord) error {
+	key := strings.ToLower(strings.TrimSpace(record.Hash))
+	if key == "" || record.EventID <= 0 || record.Status == "" {
+		return errors.New("inspection record is missing its hash, event id or status")
+	}
+	if s.dataDir == "" {
+		return errors.New("plugin data directory is not configured")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if previous, ok := s.records[key]; ok && previous.EventID > record.EventID {
+		return nil
+	}
+	record.Hash = key
+	if record.CapturedAt.IsZero() {
+		record.CapturedAt = time.Now().UTC()
+	}
+	s.records[key] = record
+	if err := s.saveLocked(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *inspectionStore) list() []inspectionRecord {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]inspectionRecord, 0, len(s.records))
+	for _, record := range s.records {
+		out = append(out, record)
+	}
+	return out
+}
+
+func (s *inspectionStore) saveLocked() error {
+	body, err := json.MarshalIndent(s.records, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(s.dataDir, "inspections.json.tmp")
+	dst := filepath.Join(s.dataDir, "inspections.json")
+	if err := os.WriteFile(tmp, body, 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
+}
