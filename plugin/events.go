@@ -93,7 +93,7 @@ func (s *eventState) commit(id int64) error {
 	return nil
 }
 
-func readPluginEvents(ctx context.Context, input io.Reader, state *eventState) {
+func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient) {
 	scanner := bufio.NewScanner(input)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 
@@ -126,7 +126,7 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState) {
 			continue
 		}
 
-		if err := handlePluginEvent(ev); err != nil {
+		if err := handlePluginEvent(ctx, ev, api); err != nil {
 			log.Printf("event %d (%s) was not acknowledged: %v", ev.ID, ev.Event, err)
 			continue
 		}
@@ -142,7 +142,7 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState) {
 	}
 }
 
-func handlePluginEvent(ev pluginEvent) error {
+func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient) error {
 	switch ev.Event {
 	case "download.grab":
 		// The next milestone resolves the download record through the HolyArrs API
