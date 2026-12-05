@@ -39,7 +39,7 @@ func TestParseMP4MetadataExtractsVideoAudioAndForcedSubtitle(t *testing.T) {
 	if got.Tracks[1].Type != 2 || got.Tracks[1].Channels != 2 || got.Tracks[1].SampleRate != 48000 || got.Tracks[1].Language != "eng" {
 		t.Fatalf("audio track = %+v", got.Tracks[1])
 	}
-	if got.Tracks[2].Type != 17 || got.Tracks[2].Language != "fra" {
+	if got.Tracks[2].Type != 17 || got.Tracks[2].Language != "fra" || !got.Tracks[2].Forced || !got.Tracks[2].ForcedKnown {
 		t.Fatalf("subtitle track = %+v", got.Tracks[2])
 	}
 }
