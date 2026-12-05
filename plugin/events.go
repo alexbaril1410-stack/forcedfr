@@ -174,11 +174,11 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if optionStore == nil {
 			return fmt.Errorf("torrent option snapshot store is not configured")
 		}
-		if _, ok := inspections.get(matched.Hash); ok {
+		if saved, ok := inspections.get(matched.Hash); ok {
 			if err := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); err != nil {
 				return fmt.Errorf("restore qBittorrent settings after saved inspection: %w", err)
 			}
-			return nil
+			return applyPendingDecisionAction(ctx, api, inspections, saved)
 		}
 		if !inspections.begin(matched.Hash) {
 			return fmt.Errorf("inspection for this torrent is already in progress")
@@ -265,11 +265,22 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		record.Decision = decision.Status
 		record.DecisionReasons = decision.Reasons
 		record.DecidedAt = decision.DecidedAt
+		switch decision.Status {
+		case decisionReject:
+			record.ActionState = "pending"
+		case decisionReview:
+			record.ActionState = "awaiting_review"
+		default:
+			record.ActionState = "not_required"
+		}
 		if err := inspections.put(record); err != nil {
 			return fmt.Errorf("persist extracted media metadata: %w", err)
 		}
 		if err := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); err != nil {
 			return fmt.Errorf("restore qBittorrent settings after metadata inspection: %w", err)
+		}
+		if err := applyPendingDecisionAction(ctx, api, inspections, record); err != nil {
+			return err
 		}
 		log.Printf("grab event %d inspected HolyArrs download %d: %s, %d track(s), decision %s (%s), %d verified bytes", ev.ID, matched.ID, metadata.Container, len(metadata.Tracks), decision.Status, strings.Join(decision.Reasons, "; "), readBytes)
 	case "download.done", "download.failed", "download.rejected", "download.vanished":
@@ -277,5 +288,24 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 	default:
 		return fmt.Errorf("unsupported event %q", ev.Event)
 	}
+	return nil
+}
+
+
+func applyPendingDecisionAction(ctx context.Context, api *holyArrsClient, inspections *inspectionStore, record inspectionRecord) error {
+	if record.Decision != decisionReject || record.ActionState != "pending" {
+		return nil
+	}
+	if api == nil {
+		return fmt.Errorf("HolyArrs API client is not configured for rejection action")
+	}
+	if err := api.rejectDownload(ctx, record.DownloadID); err != nil {
+		return fmt.Errorf("apply REJECT decision to HolyArrs download %d: %w", record.DownloadID, err)
+	}
+	record.ActionState = "applied"
+	if err := inspections.put(record); err != nil {
+		return fmt.Errorf("persist applied rejection action: %w", err)
+	}
+	log.Printf("HolyArrs download %d rejected; replacement search requested", record.DownloadID)
 	return nil
 }
