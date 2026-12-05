@@ -32,4 +32,4 @@ Le chemin choisi dans les permissions doit correspondre à un chemin réellement
 
 ## Développement
 
-Voir `ROADMAP.md` pour le suivi détaillé. Des tests unitaires couvrent la corrélation des téléchargements, la session qBittorrent et la file de reprises ; leur exécution sur cette version reste à confirmer avant de valider le lot.
+Voir `ROADMAP.md` pour le suivi détaillé. Les tests unitaires et la vérification CI passent pour la corrélation des téléchargements, la session qBittorrent, la file de reprises et les compilations Linux amd64, arm64 et arm/v7.
