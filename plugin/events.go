@@ -93,7 +93,7 @@ func (s *eventState) commit(id int64) error {
 	return nil
 }
 
-func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient, qbit *qBittorrentClient, pending *pendingGrabStore, paths *downloadPathResolver, inspections *inspectionStore) {
+func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient, qbit *qBittorrentClient, pending *pendingGrabStore, paths *downloadPathResolver, inspections *inspectionStore, optionStore *torrentOptionStore) {
 	scanner := bufio.NewScanner(input)
 	scanner.Buffer(make([]byte, 64*1024), 8*1024*1024)
 
@@ -132,7 +132,7 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 				continue
 			}
 		}
-		if err := handlePluginEvent(ctx, ev, api, qbit, paths, inspections); err != nil {
+		if err := handlePluginEvent(ctx, ev, api, qbit, paths, inspections, optionStore); err != nil {
 			log.Printf("event %d (%s) will be retried: %v", ev.ID, ev.Event, err)
 			if ev.Event != "download.grab" {
 				continue
@@ -154,7 +154,7 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 	}
 }
 
-func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient, qbit *qBittorrentClient, paths *downloadPathResolver, inspections *inspectionStore) error {
+func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient, qbit *qBittorrentClient, paths *downloadPathResolver, inspections *inspectionStore, optionStore *torrentOptionStore) error {
 	switch ev.Event {
 	case "download.grab":
 		if api == nil {
@@ -170,7 +170,13 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if inspections == nil {
 			return fmt.Errorf("inspection result store is not configured")
 		}
+		if optionStore == nil {
+			return fmt.Errorf("torrent option snapshot store is not configured")
+		}
 		if _, ok := inspections.get(matched.Hash); ok {
+			if err := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); err != nil {
+				return fmt.Errorf("restore qBittorrent settings after saved inspection: %w", err)
+			}
 			return nil
 		}
 		torrent, err := qbit.torrentByHash(ctx, matched.Hash)
@@ -215,6 +221,9 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 			}
 			return nil
 		}
+		if err := qbit.preparePartialInspection(ctx, matched.Hash, optionStore); err != nil {
+			return fmt.Errorf("prepare safe partial inspection: %w", err)
+		}
 		properties, err := qbit.torrentProperties(ctx, matched.Hash)
 		if err != nil {
 			return fmt.Errorf("read qBittorrent torrent piece geometry: %w", err)
@@ -246,6 +255,9 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		record.Reason = ""
 		if err := inspections.put(record); err != nil {
 			return fmt.Errorf("persist extracted media metadata: %w", err)
+		}
+		if err := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); err != nil {
+			return fmt.Errorf("restore qBittorrent settings after metadata inspection: %w", err)
 		}
 		log.Printf("grab event %d inspected HolyArrs download %d: %s, %d track(s), %d verified bytes", ev.ID, matched.ID, metadata.Container, len(metadata.Tracks), readBytes)
 	case "download.done", "download.failed", "download.rejected", "download.vanished":
