@@ -216,6 +216,9 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 				if err := saveReviewDecision(inspections, &record, err.Error()); err != nil {
 					return err
 				}
+				if err := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); err != nil {
+					return fmt.Errorf("restore qBittorrent settings before review pause: %w", err)
+				}
 				if err := applyPendingDecisionAction(ctx, api, inspections, record); err != nil {
 					return err
 				}
@@ -228,6 +231,9 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if err != nil {
 			if err := saveReviewDecision(inspections, &record, err.Error()); err != nil {
 				return err
+			}
+			if err := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); err != nil {
+				return fmt.Errorf("restore qBittorrent settings before review pause: %w", err)
 			}
 			if err := applyPendingDecisionAction(ctx, api, inspections, record); err != nil {
 				return err
