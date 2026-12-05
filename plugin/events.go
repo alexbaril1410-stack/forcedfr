@@ -93,7 +93,7 @@ func (s *eventState) commit(id int64) error {
 	return nil
 }
 
-func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient, qbit *qBittorrentClient, pending *pendingGrabStore) {
+func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient, qbit *qBittorrentClient, pending *pendingGrabStore, paths *downloadPathResolver) {
 	scanner := bufio.NewScanner(input)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 
@@ -132,7 +132,7 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 				continue
 			}
 		}
-		if err := handlePluginEvent(ctx, ev, api, qbit); err != nil {
+		if err := handlePluginEvent(ctx, ev, api, qbit, paths); err != nil {
 			log.Printf("event %d (%s) will be retried: %v", ev.ID, ev.Event, err)
 			if ev.Event != "download.grab" {
 				continue
@@ -154,7 +154,7 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 	}
 }
 
-func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient, qbit *qBittorrentClient) error {
+func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient, qbit *qBittorrentClient, paths *downloadPathResolver) error {
 	switch ev.Event {
 	case "download.grab":
 		matched, err := api.matchGrab(ctx, ev.Payload)
@@ -172,7 +172,15 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if err != nil {
 			return fmt.Errorf("read qBittorrent torrent files: %w", err)
 		}
-		log.Printf("grab event %d resolved to HolyArrs download %d and qBittorrent torrent %q (%.1f%%, %d file(s))", ev.ID, matched.ID, torrent.Name, torrent.Progress*100, len(files))
+		contentPath := torrent.ContentPath
+		if contentPath == "" {
+			contentPath = filepath.Join(torrent.SavePath, torrent.Name)
+		}
+		localPath, err := paths.resolve(contentPath)
+		if err != nil {
+			return fmt.Errorf("map qBittorrent content path: %w", err)
+		}
+		log.Printf("grab event %d resolved to HolyArrs download %d and qBittorrent torrent %q (%.1f%%, %d file(s), approved path %q)", ev.ID, matched.ID, torrent.Name, torrent.Progress*100, len(files), localPath)
 	case "download.done", "download.failed", "download.rejected", "download.vanished":
 		log.Printf("download lifecycle event received: %s (event id %d)", ev.Event, ev.ID)
 	default:
