@@ -15,6 +15,8 @@ var (
 )
 
 const (
+	maxEBMLElementCount = 100000
+
 	ebmlIDHeader  = 0x1A45DFA3
 	ebmlIDSegment = 0x18538067
 	ebmlIDInfo    = 0x1549A966
@@ -97,7 +99,12 @@ func parseMatroskaMetadata(data []byte) (mediaMetadata, error) {
 	result := mediaMetadata{Container: "matroska"}
 	timecodeScale := uint64(1_000_000)
 	offset := segment.payload
+	count := 0
 	for offset < availableEnd {
+		count++
+		if count > maxEBMLElementCount {
+			return mediaMetadata{}, errMalformedEBML
+		}
 		child, childErr := readEBMLElement(data[:availableEnd], offset)
 		if childErr != nil {
 			return mediaMetadata{}, errMetadataIncomplete
@@ -136,7 +143,12 @@ func parseMatroskaMetadata(data []byte) (mediaMetadata, error) {
 func parseEBMLInfo(data []byte) (uint64, float64, error) {
 	scale := uint64(1_000_000)
 	var duration float64
+	count := 0
 	for offset := 0; offset < len(data); {
+		count++
+		if count > maxEBMLElementCount {
+			return 0, 0, errMalformedEBML
+		}
 		child, err := readEBMLElement(data, offset)
 		if err != nil || child.unknownSize || child.end > len(data) {
 			return 0, 0, errMetadataIncomplete
@@ -162,7 +174,12 @@ func parseEBMLInfo(data []byte) (uint64, float64, error) {
 
 func parseEBMLTracks(data []byte) ([]mediaTrackMetadata, error) {
 	var tracks []mediaTrackMetadata
+	count := 0
 	for offset := 0; offset < len(data); {
+		count++
+		if count > maxEBMLElementCount {
+			return nil, errMalformedEBML
+		}
 		child, err := readEBMLElement(data, offset)
 		if err != nil || child.unknownSize || child.end > len(data) {
 			return nil, errMetadataIncomplete
@@ -180,8 +197,13 @@ func parseEBMLTracks(data []byte) ([]mediaTrackMetadata, error) {
 }
 
 func parseEBMLTrackEntry(data []byte) (mediaTrackMetadata, error) {
-	var track mediaTrackMetadata
+	track := mediaTrackMetadata{Default: true, Language: "eng"}
+	count := 0
 	for offset := 0; offset < len(data); {
+		count++
+		if count > maxEBMLElementCount {
+			return mediaTrackMetadata{}, errMalformedEBML
+		}
 		child, err := readEBMLElement(data, offset)
 		if err != nil || child.unknownSize || child.end > len(data) {
 			return mediaTrackMetadata{}, errMetadataIncomplete
@@ -220,7 +242,12 @@ func parseEBMLTrackEntry(data []byte) (mediaTrackMetadata, error) {
 }
 
 func parseEBMLVideo(data []byte, track *mediaTrackMetadata) error {
+	count := 0
 	for offset := 0; offset < len(data); {
+		count++
+		if count > maxEBMLElementCount {
+			return errMalformedEBML
+		}
 		child, err := readEBMLElement(data, offset)
 		if err != nil || child.unknownSize || child.end > len(data) {
 			return errMetadataIncomplete
@@ -240,7 +267,12 @@ func parseEBMLVideo(data []byte, track *mediaTrackMetadata) error {
 }
 
 func parseEBMLAudio(data []byte, track *mediaTrackMetadata) error {
+	count := 0
 	for offset := 0; offset < len(data); {
+		count++
+		if count > maxEBMLElementCount {
+			return errMalformedEBML
+		}
 		child, err := readEBMLElement(data, offset)
 		if err != nil || child.unknownSize || child.end > len(data) {
 			return errMetadataIncomplete
