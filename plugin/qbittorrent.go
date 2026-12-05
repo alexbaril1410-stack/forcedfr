@@ -67,6 +67,7 @@ func (c *qBittorrentClient) request(ctx context.Context, method, path string, bo
  req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, body)
  if err != nil { return nil, fmt.Errorf("build qBittorrent request: %w", err) }
  if contentType != "" { req.Header.Set("Content-Type", contentType) }
+ req.Header.Set("Referer", c.baseURL+"/")
  resp, err := c.http.Do(req)
  if err != nil { return nil, fmt.Errorf("qBittorrent request failed: %w", err) }
  defer resp.Body.Close()
@@ -84,7 +85,8 @@ func (c *qBittorrentClient) ensureLogin(ctx context.Context) error {
  form := url.Values{"username": []string{c.username}, "password": []string{c.password}}
  body, err := c.request(ctx, http.MethodPost, "/api/v2/auth/login", strings.NewReader(form.Encode()), "application/x-www-form-urlencoded")
  if err != nil { return err }
- if strings.TrimSpace(string(body)) != "Ok." { return fmt.Errorf("qBittorrent refused the Web API sign-in") }
+ loginReply := strings.TrimSpace(string(body))
+ if loginReply != "" && loginReply != "Ok." { return fmt.Errorf("qBittorrent refused the Web API sign-in") }
  version, err := c.request(ctx, http.MethodGet, "/api/v2/app/version", nil, "")
  if err != nil { return err }
  c.version = strings.TrimSpace(string(version))
