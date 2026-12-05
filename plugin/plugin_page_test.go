@@ -44,8 +44,8 @@ func TestRenderInspectionPageEscapesContentAndSummarizesDecisions(t *testing.T) 
 	if !strings.Contains(page, "data-download-id=\"42\"") {
 		t.Fatal("review paused by Forced Detect should expose an explicit resume action")
 	}
-	if strings.Contains(page, "data-download-id=\"0\"") || strings.Contains(page, "data-download-id=\"0\"") {
-		t.Fatal("page must not expose resume actions for records without a valid download id")
+	if strings.Count(page, `class="resume"`) != 1 {
+		t.Fatal("only the REVIEW paused by Forced Detect should expose a resume action")
 	}
 	if strings.Contains(page, "folder/movie.mkv") || !strings.Contains(page, "movie.mkv") {
 		t.Fatal("page should show only the media filename, not its relative folder")
