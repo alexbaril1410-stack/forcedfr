@@ -79,6 +79,9 @@ type ebmlElement struct {
 }
 
 func parseMatroskaMetadata(data []byte) (mediaMetadata, error) {
+	if int64(len(data)) > maxPartialReadBytes {
+		return mediaMetadata{}, errMalformedEBML
+	}
 	if len(data) == 0 {
 		return mediaMetadata{}, errMetadataIncomplete
 	}
