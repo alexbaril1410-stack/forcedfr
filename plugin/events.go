@@ -304,7 +304,7 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		case decisionReject:
 			record.ActionState = "pending"
 		case decisionReview:
-			record.ActionState = "awaiting_review"
+			record.ActionState = "review_pause_pending"
 		default:
 			record.ActionState = "not_required"
 		}
@@ -328,19 +328,33 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 
 
 func applyPendingDecisionAction(ctx context.Context, api *holyArrsClient, inspections *inspectionStore, record inspectionRecord) error {
-	if record.Decision != decisionReject || record.ActionState != "pending" {
-		return nil
-	}
 	if api == nil {
-		return fmt.Errorf("HolyArrs API client is not configured for rejection action")
+		return fmt.Errorf("HolyArrs API client is not configured for decision action")
 	}
-	if err := api.rejectDownload(ctx, record.DownloadID); err != nil {
-		return fmt.Errorf("apply REJECT decision to HolyArrs download %d: %w", record.DownloadID, err)
+	switch {
+	case record.Decision == decisionReject && record.ActionState == "pending":
+		if err := api.rejectDownload(ctx, record.DownloadID); err != nil {
+			return fmt.Errorf("apply REJECT decision to HolyArrs download %d: %w", record.DownloadID, err)
+		}
+		record.ActionState = "applied"
+		if err := inspections.put(record); err != nil {
+			return fmt.Errorf("persist applied rejection action: %w", err)
+		}
+		log.Printf("HolyArrs download %d rejected; replacement search requested", record.DownloadID)
+	case record.Decision == decisionReview && record.ActionState == "review_pause_pending":
+		state, err := api.pauseDownload(ctx, record.DownloadID)
+		if err != nil {
+			return fmt.Errorf("pause HolyArrs download %d for manual review: %w", record.DownloadID, err)
+		}
+		record.ActionState = state
+		if err := inspections.put(record); err != nil {
+			return fmt.Errorf("persist review pause state: %w", err)
+		}
+		if state == "paused_for_review" {
+			log.Printf("HolyArrs download %d paused for manual review", record.DownloadID)
+		} else {
+			log.Printf("HolyArrs download %d left unchanged for manual review (%s)", record.DownloadID, state)
+		}
 	}
-	record.ActionState = "applied"
-	if err := inspections.put(record); err != nil {
-		return fmt.Errorf("persist applied rejection action: %w", err)
-	}
-	log.Printf("HolyArrs download %d rejected; replacement search requested", record.DownloadID)
 	return nil
 }
