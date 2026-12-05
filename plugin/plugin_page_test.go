@@ -1,6 +1,6 @@
 package main
 
-import (
+import (\n\t"context"\n\t"encoding/json"\n\t"net/http"\n\t"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -39,5 +39,60 @@ func TestRenderInspectionPageEscapesContentAndSummarizesDecisions(t *testing.T) 
 	}
 	if strings.Contains(page, "folder/movie.mkv") || !strings.Contains(page, "movie.mkv") {
 		t.Fatal("page should show only the media filename, not its relative folder")
+	}
+}
+
+
+func TestInspectionPageHookUsesHolyArrsPageProtocol(t *testing.T) {
+	var answered pluginPageAnswer
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer page-token" {
+			t.Errorf("missing plugin bearer token")
+		}
+		switch {
+		case r.Method == http.MethodPut && r.URL.Path == "/api/v1/plugin-hooks/pages":
+			var pages []map[string]string
+			if err := json.NewDecoder(r.Body).Decode(&pages); err != nil {
+				t.Fatal(err)
+			}
+			if len(pages) != 1 || pages[0]["id"] != "inspections" || pages[0]["file"] != "index.html" {
+				t.Errorf("page declaration = %+v", pages)
+			}
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/plugin-hooks/pages":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"job-1","op":"file","payload":{"path":"index.html"}}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/plugin-hooks/pages":
+			if err := json.NewDecoder(r.Body).Decode(&answered); err != nil {
+				t.Fatal(err)
+			}
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected page hook request: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+	client, err := newHolyArrsClient(server.URL, "page-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := client.declareInspectionPage(ctx); err != nil {
+		t.Fatal(err)
+	}
+	job, ok, err := client.nextInspectionPageJob(ctx, &http.Client{Timeout: time.Second})
+	if err != nil || !ok {
+		t.Fatalf("next page job: ok=%v err=%v", ok, err)
+	}
+	var payload pluginPagePayload
+	if err := json.Unmarshal(job.Payload, &payload); err != nil || job.ID != "job-1" || job.Op != "file" || payload.Path != "index.html" {
+		t.Fatalf("page job = %+v payload=%+v err=%v", job, payload, err)
+	}
+	if err := client.answerInspectionPageJob(ctx, &http.Client{Timeout: time.Second}, job.ID, pluginPageFileAnswer{Status: http.StatusOK, Body: []byte("<p>Historique</p>")}); err != nil {
+		t.Fatal(err)
+	}
+	if answered.Job != "job-1" || answered.Data.Status != http.StatusOK || string(answered.Data.Body) != "<p>Historique</p>" {
+		t.Fatalf("page answer = %+v", answered)
 	}
 }
