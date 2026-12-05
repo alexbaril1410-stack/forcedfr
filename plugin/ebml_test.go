@@ -99,3 +99,23 @@ func ebmlFloat32Bytes(value float32) []byte {
 	binary.BigEndian.PutUint32(out, math.Float32bits(value))
 	return out
 }
+
+
+func TestParseMatroskaMetadataAcceptsKnownSegmentLargerThanAvailablePrefix(t *testing.T) {
+	track := ebmlElementBytes(0xAE,
+		ebmlElementBytes(0x83, []byte{2}),
+		ebmlElementBytes(0x86, []byte("A_AAC")),
+	)
+	tracks := ebmlElementBytes(0x1654AE6B, track)
+	// The segment declares 100 bytes, while this inspection prefix contains
+	// only the beginning. Its complete Tracks element is already available.
+	segment := append([]byte{0x18, 0x53, 0x80, 0x67, 0xE4}, tracks...)
+	data := append(ebmlElementBytes(0x1A45DFA3), segment...)
+	got, err := parseMatroskaMetadata(data)
+	if err != nil {
+		t.Fatalf("parseMatroskaMetadata() error = %v", err)
+	}
+	if len(got.Tracks) != 1 || got.Tracks[0].CodecID != "A_AAC" {
+		t.Fatalf("metadata = %+v", got)
+	}
+}
