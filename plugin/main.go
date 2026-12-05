@@ -175,7 +175,9 @@ func main() {
 				continue
 			}
 			log.Printf("HolyArrs reconciliation: %d active torrent download(s)", active)
+			pendingEventIDs := make(map[int64]bool)
 			for _, ev := range pending.list() {
+				pendingEventIDs[ev.ID] = true
 				if err := handlePluginEvent(reconcileCtx, ev, api, qbit, cfg.pathResolver, inspections, optionStore); err != nil {
 					log.Printf("pending grab event %d still waiting: %v", ev.ID, err)
 					continue
@@ -185,6 +187,9 @@ func main() {
 				}
 			}
 			for _, record := range inspections.list() {
+				if pendingEventIDs[record.EventID] {
+					continue
+				}
 				if record.ActionState != "pending" && record.ActionState != "review_pause_pending" {
 					continue
 				}
