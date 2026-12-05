@@ -13,7 +13,7 @@ import (
 func TestRenderInspectionPageEscapesContentAndSummarizesDecisions(t *testing.T) {
 	records := []inspectionRecord{
 		{
-			EventID: 2, Hash: "hash-review", Status: "review_required",
+			EventID: 2, DownloadID: 42, Hash: "hash-review", Status: "review_required",
 			TitleContext: holyArrsTitleMetadata{Name: "<script>alert(1)</script>"},
 			FileName: "folder/movie.mkv", Decision: decisionReview,
 			DecisionReasons: []string{"Indicateur forcé inconnu <img>"},
@@ -36,10 +36,16 @@ func TestRenderInspectionPageEscapesContentAndSummarizesDecisions(t *testing.T) 
 	if strings.Contains(page, "<script>alert(1)</script>") || strings.Contains(page, "<img>") {
 		t.Fatal("untrusted inspection content was not HTML-escaped")
 	}
-	for _, want := range []string{"&lt;script&gt;", "Forced Detect", "REVIEW", "PASS", "paused_for_review", "Notification : sent", "Inspections : 2"} {
+	for _, want := range []string{"&lt;script&gt;", "Forced Detect", "REVIEW", "PASS", "paused_for_review", "Notification : sent", "Inspections : 2", "Valider et reprendre le téléchargement", "/api/v1/downloads/'+id+'/resume"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("rendered page does not contain %q", want)
 		}
+	}
+	if !strings.Contains(page, "data-download-id=\"42\"") {
+		t.Fatal("review paused by Forced Detect should expose an explicit resume action")
+	}
+	if strings.Contains(page, "data-download-id=\"0\"") || strings.Contains(page, "data-download-id=\"0\"") {
+		t.Fatal("page must not expose resume actions for records without a valid download id")
 	}
 	if strings.Contains(page, "folder/movie.mkv") || !strings.Contains(page, "movie.mkv") {
 		t.Fatal("page should show only the media filename, not its relative folder")
