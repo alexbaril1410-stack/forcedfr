@@ -126,9 +126,15 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 			continue
 		}
 
+		if ev.Event == "download.grab" {
+			if err := pending.put(ev); err != nil {
+				log.Printf("could not persist grab event %d for safe processing: %v", ev.ID, err)
+				continue
+			}
+		}
 		if err := handlePluginEvent(ctx, ev, api, qbit); err != nil {
 			log.Printf("event %d (%s) will be retried: %v", ev.ID, ev.Event, err)
-			if ev.Event != "download.grab" || pending.put(ev) != nil {
+			if ev.Event != "download.grab" {
 				continue
 			}
 		} else if ev.Event == "download.grab" {
