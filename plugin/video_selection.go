@@ -82,8 +82,8 @@ func availableFilePrefixBytes(states []int, file qBittorrentFile, pieceSize, tot
 	if start < 0 || end < start || end >= len(states) {
 		return 0
 	}
-	expectedPieces := int((totalSize + pieceSize - 1) / pieceSize)
-	if expectedPieces != len(states) {
+	expectedPieces := 1 + (totalSize-1)/pieceSize
+	if expectedPieces != int64(len(states)) {
 		return 0
 	}
 	contiguous := 0
@@ -189,8 +189,8 @@ func availableFileSuffixBytes(states []int, file qBittorrentFile, pieceSize, tot
 		span -= pieceSize - lastPieceSize
 	}
 	guaranteed := span - (pieceSize - 1)
-	if file.Index == lastFileIndex {
-		// The last torrent file ends at total_size, so the final byte offset is known.
+	if file.Index == lastFileIndex && end == len(states)-1 {
+		// The last torrent file ends at total_size only when it also touches the final piece.
 		guaranteed = span
 	}
 	if guaranteed <= 0 {
