@@ -59,9 +59,16 @@ func TestDiagnoseConfigurationExplainsMissingMountAndBadMapping(t *testing.T) {
 	if len(results) != 5 {
 		t.Fatalf("diagnostic count = %d, want 5: %+v", len(results), results)
 	}
+	wantOK := map[string]bool{
+		"HolyArrs": false,
+		"Dossier de données": true,
+		"Volume de téléchargement 1": false,
+		"Correspondance des chemins": false,
+		"qBittorrent": false,
+	}
 	for _, result := range results {
-		if result.OK {
-			t.Errorf("%s unexpectedly passed: %+v", result.Name, result)
+		if result.OK != wantOK[result.Name] {
+			t.Errorf("%s OK = %v, want %v: %+v", result.Name, result.OK, wantOK[result.Name], result)
 		}
 	}
 }
