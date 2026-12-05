@@ -13,13 +13,18 @@ import (
 
 func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	downloadRoot := t.TempDir()
-	track := ebmlElementBytes(0xAE,
+	audioTrack := ebmlElementBytes(0xAE,
 		ebmlElementBytes(0xD7, []byte{1}),
 		ebmlElementBytes(0x83, []byte{2}),
 		ebmlElementBytes(0x86, []byte("A_AAC")),
 		ebmlElementBytes(0x22B59C, []byte("fra")),
 	)
-	tracks := ebmlElementBytes(0x1654AE6B, track)
+	videoTrack := ebmlElementBytes(0xAE,
+		ebmlElementBytes(0xD7, []byte{2}),
+		ebmlElementBytes(0x83, []byte{1}),
+		ebmlElementBytes(0x86, []byte("V_MPEG4/ISO/AVC")),
+	)
+	tracks := ebmlElementBytes(0x1654AE6B, append(audioTrack, videoTrack...))
 	segment := append([]byte{0x18, 0x53, 0x80, 0x67, 0xFF}, tracks...)
 	mediaBytes := append(ebmlElementBytes(0x1A45DFA3), segment...)
 	mediaPath := filepath.Join(downloadRoot, "Film.mkv")
@@ -95,6 +100,8 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_REQUIRED_AUDIO_LANGUAGES", "fra")
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_REQUIRED_FORCED_SUBTITLE_LANGUAGES", "")
 	inspections := newInspectionStore(t.TempDir())
 	optionStore := newTorrentOptionStore(t.TempDir())
 	if err := optionStore.load(); err != nil {
@@ -121,10 +128,10 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	if !ok {
 		t.Fatal("inspection record was not persisted")
 	}
-	if record.Status != "metadata_ready" || record.DownloadID != 42 || record.Metadata.Container != "matroska" {
+	if record.Status != "metadata_ready" || record.Decision != decisionPass || record.DownloadID != 42 || record.Metadata.Container != "matroska" {
 		t.Fatalf("inspection record = %+v", record)
 	}
-	if len(record.Metadata.Tracks) != 1 || record.Metadata.Tracks[0].Language != "fra" {
+	if len(record.Metadata.Tracks) != 2 || record.Metadata.Tracks[0].Language != "fra" {
 		t.Fatalf("extracted tracks = %+v", record.Metadata.Tracks)
 	}
 	if sequential || firstLast {
