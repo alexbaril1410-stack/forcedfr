@@ -178,7 +178,10 @@ func main() {
 			pendingEventIDs := make(map[int64]bool)
 			for _, ev := range pending.list() {
 				pendingEventIDs[ev.ID] = true
-				if err := handlePluginEvent(reconcileCtx, ev, api, qbit, cfg.pathResolver, inspections, optionStore); err != nil {
+				eventCtx, eventCancel := context.WithTimeout(ctx, 45*time.Second)
+				err := handlePluginEvent(eventCtx, ev, api, qbit, cfg.pathResolver, inspections, optionStore)
+				eventCancel()
+				if err != nil {
 					log.Printf("pending grab event %d still waiting: %v", ev.ID, err)
 					continue
 				}
