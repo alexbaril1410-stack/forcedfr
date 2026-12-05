@@ -91,7 +91,7 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] PASS : les réglages qBittorrent sont restaurés et HolyArrs poursuit son flux normal sans action destructive.
 - [x] REVIEW : mettre en pause le téléchargement via l'API HolyArrs, sans toucher à un téléchargement déjà en pause et sans reprise automatique ; conserver les raisons et l'état de pause.
 - [x] Ajouter la validation humaine et la reprise explicite après examen : bouton visible uniquement pour un REVIEW mis en pause par Forced Detect, appel de `POST /api/v1/downloads/{id}/resume` via le pont sécurisé HolyArrs, retour d'état et enregistrement `resumed_manually` après confirmation par la vue HolyArrs (tests unitaires et CI réussis : `go vet`, `go test -race`, builds Linux amd64, arm64 et arm/v7). Les téléchargements déjà en pause avant le plugin ne sont pas repris.
-- [x] Tester le cycle des actions PASS/REJECT/REVIEW sur API HolyArrs simulée, la persistance puis le rechargement après redémarrage, l'absence de doublon et l'absence d'action distante en mode observe (CI réussie).
+- [x] Tester le cycle des actions PASS/REJECT/REVIEW sur API HolyArrs simulée, la persistance puis le rechargement après redémarrage, l'absence de doublon et l'absence d'action distante en mode observe (CI réussie). Le refus REJECT est également retesté après succès distant mais avant checkpoint local : la vérification de la liste active empêche un second POST.
 - [ ] Ajouter les tests de bout en bout du flux complet `download.grab` → qBittorrent → lecture partielle → analyse → décision, avec interruption à chaque étape.
 
 ### Lot 6 — Évaluation du besoin de sous-titres forcés
