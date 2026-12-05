@@ -33,6 +33,11 @@ func TestParseMatroskaMetadataExtractsAudioAndSubtitleTracks(t *testing.T) {
 		ebmlElementBytes(0xE0,
 			ebmlElementBytes(0xB0, []byte{7, 128}),
 			ebmlElementBytes(0xBA, []byte{4, 56}),
+			ebmlElementBytes(0x55B0,
+				ebmlElementBytes(0x55BA, []byte{16}),
+				ebmlElementBytes(0x55BB, []byte{9}),
+				ebmlElementBytes(0x55BC, []byte{0x03, 0xE8}),
+			),
 		),
 	)
 	tracks := ebmlElementBytes(0x1654AE6B, audio, subtitle, video)
@@ -52,7 +57,7 @@ func TestParseMatroskaMetadataExtractsAudioAndSubtitleTracks(t *testing.T) {
 	if got.Tracks[1].Type != 17 || got.Tracks[1].LanguageIETF != "fr-FR" || !got.Tracks[1].Forced || !got.Tracks[1].Default {
 		t.Fatalf("subtitle track = %+v", got.Tracks[1])
 	}
-	if got.Tracks[2].Type != 1 || got.Tracks[2].Width != 1920 || got.Tracks[2].Height != 1080 {
+	if got.Tracks[2].Type != 1 || got.Tracks[2].Width != 1920 || got.Tracks[2].Height != 1080 || got.Tracks[2].TransferCharacteristics != 16 || got.Tracks[2].ColourPrimaries != 9 || got.Tracks[2].MaxCLL != 1000 {
 		t.Fatalf("video track = %+v", got.Tracks[2])
 	}
 }
