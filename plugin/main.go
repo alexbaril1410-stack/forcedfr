@@ -214,25 +214,38 @@ func main() {
 				if pendingEventIDs[record.EventID] {
 					continue
 				}
-				if record.ActionState != "pending" && record.ActionState != "review_pause_pending" {
+				needsAction := record.ActionState == "pending" || record.ActionState == "review_pause_pending"
+				needsNotification := record.NotificationState == "pending" &&
+					(record.NotificationAttempts == 0 || !time.Now().Before(record.NotificationNextAttemptAt))
+				if !needsAction && !needsNotification {
 					continue
 				}
 				if !inspections.lock(record.Hash) {
 					continue
 				}
-				if qbit == nil {
-					if _, hasSnapshot := optionStore.get(record.Hash); hasSnapshot {
-						log.Printf("cannot apply pending decision for download %d until qBittorrent is configured to restore its saved settings", record.DownloadID)
+				if needsNotification {
+					if err := applyPendingNotification(reconcileCtx, api, inspections, record); err != nil {
+						log.Printf("decision notification for download %d failed or will be retried: %v", record.DownloadID, err)
+					}
+					if updated, ok := inspections.get(record.Hash); ok {
+						record = updated
+					}
+				}
+				if needsAction {
+					if qbit == nil {
+						if _, hasSnapshot := optionStore.get(record.Hash); hasSnapshot {
+							log.Printf("cannot apply pending decision for download %d until qBittorrent is configured to restore its saved settings", record.DownloadID)
+							inspections.end(record.Hash)
+							continue
+						}
+					} else if err := qbit.restorePartialInspection(reconcileCtx, record.Hash, optionStore); err != nil {
+						log.Printf("could not restore qBittorrent settings before pending decision for download %d: %v", record.DownloadID, err)
 						inspections.end(record.Hash)
 						continue
 					}
-				} else if err := qbit.restorePartialInspection(reconcileCtx, record.Hash, optionStore); err != nil {
-					log.Printf("could not restore qBittorrent settings before pending decision for download %d: %v", record.DownloadID, err)
-					inspections.end(record.Hash)
-					continue
-				}
-				if err := applyPendingDecisionAction(reconcileCtx, api, inspections, record); err != nil {
-					log.Printf("pending decision action for download %d will be retried: %v", record.DownloadID, err)
+					if err := applyPendingDecisionAction(reconcileCtx, api, inspections, record); err != nil {
+						log.Printf("pending decision action for download %d will be retried: %v", record.DownloadID, err)
+					}
 				}
 				inspections.end(record.Hash)
 			}
