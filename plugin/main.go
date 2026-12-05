@@ -106,8 +106,6 @@ func main() {
 	} else {
 		log.Print("HolyArrs API client configured")
 	}
-	_ = api // Used by the download reconciliation milestone.
-
 	state := newEventState(cfg.dataDir)
 	if err := state.load(); err != nil {
 		log.Printf("could not load event checkpoint: %v", err)
@@ -124,9 +122,17 @@ func main() {
 			log.Print("stopping")
 			return
 		case <-ticker.C:
-			// Periodic reconciliation with HolyArrs and qBittorrent is added
-			// in the next integration milestone. It is required because event
-			// delivery is at-most-once and can report a missed-event marker.
+			if api == nil {
+				continue
+			}
+			reconcileCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+			active, err := api.reconcile(reconcileCtx)
+			cancel()
+			if err != nil {
+				log.Printf("HolyArrs reconciliation failed: %v", err)
+				continue
+			}
+			log.Printf("HolyArrs reconciliation: %d active torrent download(s)", active)
 		}
 	}
 }
