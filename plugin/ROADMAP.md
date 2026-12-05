@@ -57,11 +57,11 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Sauvegarder durablement les réglages qBittorrent initiaux avant modification et fournir leur restauration après analyse (tests CI réussis).
 - [x] Confirmer la limite de l'API : pas de commande documentée pour imposer directement une priorité arbitraire à chaque pièce ; stratégie fondée sur séquentiel, première/dernière pièce et priorité de fichier.
 - [x] Identifier les fichiers vidéo candidats et ignorer les échantillons, bandes-annonces, bonus et chemins dangereux ; sélectionner un fichier uniquement lorsqu'il est clairement dominant, sinon refuser de deviner (tests CI réussis).
-- [ ] Mesurer les plages de pièces nécessaires aux métadonnées.
-- [ ] Tester le téléchargement séquentiel et la priorité première/dernière pièce.
-- [ ] Déterminer précisément ce que qBittorrent permet ou non de prioriser par pièce.
-- [ ] Ne pas promettre une sélection arbitraire de pièces si l'API ne l'expose pas.
-- [ ] Prévoir une stratégie de repli sûre et restaurer les priorités normales après inspection.
+- [x] Mesurer les plages de pièces nécessaires aux métadonnées et calculer les préfixes/suffixes lisibles sans inclure de pièce incomplète (tests CI réussis).
+- [x] Tester le téléchargement séquentiel et la priorité première/dernière pièce sur un client qBittorrent simulé.
+- [x] Déterminer précisément ce que qBittorrent permet ou non de prioriser par pièce.
+- [x] Ne pas promettre une sélection arbitraire de pièces si l'API ne l'expose pas.
+- [x] Activer temporairement le mode séquentiel et la priorité première/dernière pièce, sauvegarder les réglages initiaux, puis les restaurer après inspection, après interruption, au démarrage ou à l'arrêt (tests CI réussis).
 - [ ] Vérifier que la méthode ne pénalise pas le ratio ni le seeding.
 
 ### Lot 4 — Analyse des fichiers incomplets
@@ -71,9 +71,13 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [ ] Analyser les métadonnées MP4 et les boîtes `moov` situées en fin de fichier.
 - [x] Ajouter un parseur ISO BMFF/MP4 capable de trouver `moov` dans un préfixe ou un suffixe vérifié, y compris lorsque `moov` est placé en fin de fichier (tests CI réussis).
 - [x] Extraire les pistes audio, vidéo et sous-titres Matroska/MP4, les langues, codecs, drapeaux forced lorsqu'ils sont explicitement signalés, dimensions, canaux audio, informations couleur HDR et indicateurs Dolby Vision pris en charge (tests CI réussis ; les cas non documentés restent inconnus plutôt que supposés).
-- [ ] Distinguer « piste absente » de « métadonnées pas encore disponibles ».
+- [x] Distinguer « piste absente » (liste de pistes complète) de « métadonnées pas encore disponibles » (préfixe incomplet et reprise ultérieure).
 - [x] Ajouter des tests avec échantillons EBML synthétiques et préfixes tronqués (tests CI réussis).
 - [ ] Ajouter des fichiers de référence réels et des tests de non-régression MP4.
+
+- [x] Brancher la sélection, la lecture partielle et les parseurs sur `download.grab` ; conserver l'événement en attente tant que les octets vérifiés sont insuffisants.
+- [x] Persister les résultats `metadata_ready` et `review_required` dans `inspections.json` et éviter les inspections concurrentes du même torrent (tests CI réussis).
+- [x] Restaurer les réglages qBittorrent même après une interruption ou une session Web API expirée (tests CI réussis).
 
 ### Lot 5 — Moteur de décision
 - [ ] Définir les règles configurables d'attendus audio et sous-titres.
@@ -108,4 +112,4 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 
 ## État actuel
 
-Le socle, le client HTTP HolyArrs, la lecture des téléchargements, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. Le plugin peut identifier un téléchargement HolyArrs, demander à qBittorrent le torrent correspondant par empreinte et récupérer les métadonnées de ses fichiers. La réconciliation périodique inventorie les téléchargements actifs et réessaie les événements `download.grab` conservés dans une file persistante ; la reconstruction complète après perte d'événements reste à terminer. Une première couche de correspondance des chemins qBittorrent vers les volumes autorisés est ajoutée et validée par les tests unitaires et la CI ; elle reste à confirmer dans l'environnement réel. Les builds Linux amd64, arm64 et arm/v7 passent en CI. Les réglages séquentiel et première/dernière pièce sont pilotables et leurs valeurs initiales sont sauvegardées/restaurables ; ils ne sont pas encore appliqués automatiquement. Une sélection prudente des fichiers vidéo est ajoutée et branchée à `download.grab` : formats vidéo reconnus, exclusion des échantillons/bonus/bandes-annonces et refus des torrents multi-vidéos ambigus. Le client qBittorrent lit aussi la géométrie réelle des pièces ; un calcul conservateur détermine combien d'octets contigus peuvent être lus sans toucher à une pièce incomplète. Un lecteur sécurisé vérifie les chemins, les liens symboliques et la taille réelle avant lecture. Les parseurs EBML/Matroska et ISO BMFF/MP4 extraient les métadonnées des pistes audio, sous-titres et vidéo, y compris langues, codecs, drapeaux forced quand ils sont explicitement présents, dimensions, canaux audio, informations couleur HDR et indicateurs Dolby Vision pris en charge. Le parseur MP4 sait chercher `moov` au début ou à la fin du fichier. Les lecteurs de préfixe/suffixe ne lisent que les octets garantis par l'état des pièces. Ces briques sont couvertes par des tests synthétiques et la CI ; elles ne sont pas encore reliées au traitement des événements `download.grab`, à un moteur de décision ni utilisées pour modifier les réglages torrent. L'API qBittorrent expose l'état des pièces et les priorités de fichiers, mais pas une commande de priorité arbitraire par pièce. Aucun fichier partiel n'est encore analysé. Les tests d'intégration réels avec une instance HolyArrs et qBittorrent restent à effectuer. Aucun usage en production.
+Le socle, le client HTTP HolyArrs, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. À la réception d'un grab, le plugin retrouve le torrent, sélectionne un fichier vidéo non ambigu, active temporairement le mode séquentiel et la priorité première/dernière pièce, puis attend que des octets contigus soient réellement disponibles. Il lit uniquement les plages vérifiées dans les volumes autorisés et analyse les conteneurs Matroska/EBML ou MP4, y compris un `moov` placé en fin de fichier. Les métadonnées extraites sont persistées dans `inspections.json`. Les réglages qBittorrent initiaux sont sauvegardés dans `torrent-options.json` et restaurés après inspection, après interruption, au redémarrage ou à l'arrêt ; la session Web API est renouvelée en cas de réponse 401/403. Les événements incomplets restent dans la file persistante et sont réessayés. Les cas sans fichier vidéo clair ou avec métadonnées non prises en charge sont enregistrés en `review_required`. La CI valide `go vet`, `go test -race` et les builds Linux amd64, arm64 et arm/v7. Le moteur PASS/REJECT/REVIEW, l'appel à l'API HolyArrs pour refuser une release, l'évaluation du besoin de sous-titres forcés et les essais sur des instances réelles restent à faire. Aucun usage en production.
