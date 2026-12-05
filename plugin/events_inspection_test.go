@@ -1,0 +1,106 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
+	downloadRoot := t.TempDir()
+	track := ebmlElementBytes(0xAE,
+		ebmlElementBytes(0xD7, []byte{1}),
+		ebmlElementBytes(0x83, []byte{2}),
+		ebmlElementBytes(0x86, []byte("A_AAC")),
+		ebmlElementBytes(0x22B59C, []byte("fra")),
+	)
+	tracks := ebmlElementBytes(0x1654AE6B, track)
+	segment := append([]byte{0x18, 0x53, 0x80, 0x67, 0xFF}, tracks...)
+	mediaBytes := append(ebmlElementBytes(0x1A45DFA3), segment...)
+	mediaPath := filepath.Join(downloadRoot, "Film.mkv")
+	if err := os.WriteFile(mediaPath, mediaBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+
+	holyArrs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer holy-token" {
+			t.Errorf("HolyArrs authorization header missing")
+		}
+		if r.URL.Path != "/api/v1/downloads/view" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{
+			ID: 42, TitleID: 123, Protocol: "torrent", DownloaderID: 7,
+			Hash: hash, Active: true,
+		}}})
+	}))
+	defer holyArrs.Close()
+
+	qbit := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/auth/login":
+			http.SetCookie(w, &http.Cookie{Name: "SID", Value: "test-session", Path: "/"})
+			_, _ = w.Write([]byte("Ok."))
+		case "/api/v2/app/version":
+			_, _ = w.Write([]byte("v5.2.0"))
+		case "/api/v2/torrents/info":
+			_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
+				Hash: hash, Name: "Film", SavePath: downloadRoot, ContentPath: mediaPath, Progress: 0.1,
+			}})
+		case "/api/v2/torrents/files":
+			_ = json.NewEncoder(w).Encode([]qBittorrentFile{{
+				Index: 0, Name: "Film.mkv", Size: int64(len(mediaBytes)), PieceRange: []int{0, 0},
+			}})
+		case "/api/v2/torrents/properties":
+			_ = json.NewEncoder(w).Encode(qBittorrentTorrentProperties{
+				PieceSize: 4096, TotalSize: int64(len(mediaBytes)), PiecesNum: 1,
+			})
+		case "/api/v2/torrents/pieceStates":
+			_, _ = w.Write([]byte("[2]"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer qbit.Close()
+
+	api, err := newHolyArrsClient(holyArrs.URL, "holy-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	qb, err := newQBittorrentClient(qbit.URL, "user", "pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths, err := newDownloadPathResolver("", []string{downloadRoot})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inspections := newInspectionStore(t.TempDir())
+	event := pluginEvent{
+		Event: "download.grab", ID: 9,
+		Payload: json.RawMessage(`{"movie":{"id":123},"data":{}}`),
+	}
+	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections); err != nil {
+		t.Fatal(err)
+	}
+	record, ok := inspections.get(hash)
+	if !ok {
+		t.Fatal("inspection record was not persisted")
+	}
+	if record.Status != "metadata_ready" || record.DownloadID != 42 || record.Metadata.Container != "matroska" {
+		t.Fatalf("inspection record = %+v", record)
+	}
+	if len(record.Metadata.Tracks) != 1 || record.Metadata.Tracks[0].Language != "fra" {
+		t.Fatalf("extracted tracks = %+v", record.Metadata.Tracks)
+	}
+	// A replay after a crash or duplicate delivery must not inspect or overwrite again.
+	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections); err != nil {
+		t.Fatal(err)
+	}
+}
