@@ -18,7 +18,7 @@ func TestMatchGrabUsesTitleIDAndRefusesAmbiguousMatches(t *testing.T) {
  defer server.Close()
  client, err := newHolyArrsClient(server.URL, "hap_test")
  if err != nil { t.Fatal(err) }
- payload := json.RawMessage(`{"movie":{"id":42}}`)
+ payload := json.RawMessage(`{"movie":{"id":42},"data":{"slot_ids":[7]}}`)
  got, err := client.matchGrab(context.Background(), payload)
  if err != nil { t.Fatal(err) }
  if got.ID != 8 || got.Hash != "abc" { t.Fatalf("matched %+v", got) }
