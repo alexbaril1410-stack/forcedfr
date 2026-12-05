@@ -23,6 +23,8 @@ type config struct {
 	username       string
 	password       string
 	pollInterval   time.Duration
+	pathResolver *downloadPathResolver
+	pathResolverErr error
 }
 
 func loadConfig() config {
@@ -52,6 +54,7 @@ func loadConfig() config {
 			cfg.downloadDirs = append(cfg.downloadDirs, filepath.Clean(path))
 		}
 	}
+	cfg.pathResolver, cfg.pathResolverErr = newDownloadPathResolver(os.Getenv("HOLYARRS_PLUGIN_SETTING_QBITTORRENT_PATH_MAPPINGS"), cfg.downloadDirs)
 	return cfg
 }
 
@@ -64,6 +67,9 @@ func validateConfig(cfg config) error {
 	}
 	if len(cfg.downloadDirs) == 0 {
 		return fmt.Errorf("no approved qBittorrent download folder is available")
+	}
+	if cfg.pathResolverErr != nil {
+		return fmt.Errorf("invalid qBittorrent path mappings: %w", cfg.pathResolverErr)
 	}
 	for _, dir := range cfg.downloadDirs {
 		info, err := os.Stat(dir)
@@ -120,7 +126,7 @@ func main() {
 	if err := pending.load(); err != nil {
 		log.Printf("could not load pending grab events: %v", err)
 	}
-	go readPluginEvents(ctx, os.Stdin, state, api, qbit, pending)
+	go readPluginEvents(ctx, os.Stdin, state, api, qbit, pending, cfg.pathResolver)
 
 	log.Printf("Forced Detect started; HolyArrs event stream connected to stdin")
 	ticker := time.NewTicker(cfg.pollInterval)
