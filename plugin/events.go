@@ -337,10 +337,13 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		switch decision.Status {
 		case decisionReject:
 			record.ActionState = "pending"
+			record.NotificationState = "pending"
 		case decisionReview:
 			record.ActionState = "review_pause_pending"
+			record.NotificationState = "pending"
 		default:
 			record.ActionState = "not_required"
+			record.NotificationState = "not_required"
 		}
 		if err := inspections.put(record); err != nil {
 			return fmt.Errorf("persist extracted media metadata: %w", err)
@@ -407,6 +410,7 @@ func saveReviewDecision(inspections *inspectionStore, record *inspectionRecord, 
 	record.DecisionReasons = []string{reason}
 	record.DecidedAt = time.Now().UTC()
 	record.ActionState = "review_pause_pending"
+	record.NotificationState = "pending"
 	if err := inspections.put(*record); err != nil {
 		return fmt.Errorf("persist review-required inspection: %w", err)
 	}
