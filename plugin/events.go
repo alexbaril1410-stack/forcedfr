@@ -178,15 +178,13 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 			// save directory only; do not guess the content root from the display name.
 			contentPath = torrent.SavePath
 		}
-		approvedPath, err := paths.resolve(contentPath)
-		if err != nil {
+		if _, err := paths.resolve(contentPath); err != nil {
 			return fmt.Errorf("map qBittorrent content path: %w", err)
 		}
 		mainVideo, err := selectMainVideoFile(files)
 		if err != nil {
 			return fmt.Errorf("select main video file: %w", err)
 		}
-		_ = approvedPath // The resolved root is intentionally not logged.
 		log.Printf("grab event %d resolved to HolyArrs download %d and qBittorrent torrent %q (%.1f%%, %d file(s)); main video candidate %q (%d bytes)", ev.ID, matched.ID, torrent.Name, torrent.Progress*100, len(files), mainVideo.Name, mainVideo.Size)
 	case "download.done", "download.failed", "download.rejected", "download.vanished":
 		log.Printf("download lifecycle event received: %s (event id %d)", ev.Event, ev.ID)
