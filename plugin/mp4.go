@@ -165,6 +165,11 @@ func parseMP4Media(data []byte, track *mediaTrackMetadata, handler *string) erro
 			}
 		case "mdhd":
 			track.Language = parseMP4Language(box.payload)
+		case "elng":
+			if len(box.payload) < 4 {
+				return errMetadataIncomplete
+			}
+			track.LanguageIETF = ebmlString(box.payload[4:])
 		case "minf":
 			if err := parseMP4Minf(box.payload, track); err != nil {
 				return err
