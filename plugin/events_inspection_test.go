@@ -90,11 +90,15 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	inspections := newInspectionStore(t.TempDir())
+	optionStore := newTorrentOptionStore(t.TempDir())
+	if err := optionStore.load(); err != nil {
+		t.Fatal(err)
+	}
 	event := pluginEvent{
 		Event: "download.grab", ID: 9,
 		Payload: json.RawMessage(`{"movie":{"id":123},"data":{}}`),
 	}
-	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections); err != nil {
+	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections, optionStore); err != nil {
 		t.Fatal(err)
 	}
 	record, ok := inspections.get(hash)
@@ -110,8 +114,11 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	if sequential || firstLast {
 		t.Fatalf("qBittorrent inspection settings were not restored: sequential=%v firstLast=%v", sequential, firstLast)
 	}
+	if len(optionStore.list()) != 0 {
+		t.Fatalf("option snapshots remain after restoration: %+v", optionStore.list())
+	}
 	// A replay after a crash or duplicate delivery must not inspect or overwrite again.
-	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections); err != nil {
+	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections, optionStore); err != nil {
 		t.Fatal(err)
 	}
 }
