@@ -162,3 +162,44 @@ func TestFilePiecePrefixDownloaded(t *testing.T) {
  states[4] = 1
  if filePiecePrefixDownloaded(states,file,1) { t.Fatal("first file piece is not complete") }
 }
+
+
+func TestQBittorrentClientReauthenticatesAfterExpiredSession(t *testing.T) {
+	loginCount := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/auth/login":
+			loginCount++
+			session := "expired"
+			if loginCount > 1 {
+				session = "fresh"
+			}
+			http.SetCookie(w, &http.Cookie{Name: "SID", Value: session, Path: "/"})
+			_, _ = w.Write([]byte("Ok."))
+		case "/api/v2/app/version":
+			_, _ = w.Write([]byte("v5.2.0"))
+		case "/api/v2/torrents/info":
+			cookie, err := r.Cookie("SID")
+			if err != nil || cookie.Value != "fresh" {
+				http.Error(w, "session expired", http.StatusForbidden)
+				return
+			}
+			_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash: "abc", Name: "Film"}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client, err := newQBittorrentClient(server.URL, "user", "pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	torrent, err := client.torrentByHash(context.Background(), "abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if torrent.Hash != "abc" || loginCount != 2 {
+		t.Fatalf("torrent=%+v loginCount=%d, want successful re-authentication", torrent, loginCount)
+	}
+}
