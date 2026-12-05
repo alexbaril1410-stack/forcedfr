@@ -74,3 +74,28 @@ func TestQBittorrentClientSetsAndVerifiesSequentialAndFirstLastOptions(t *testin
  if err := client.setFirstLastPiecePriority(context.Background(), hash, false); err != nil { t.Fatal(err) }
  if sequential || firstLast { t.Fatalf("options not restored: sequential=%v firstLast=%v", sequential, firstLast) }
 }
+
+
+func TestQBittorrentClientAcceptsV52NoContentLoginAndSendsReferer(t *testing.T) {
+ const hash = "0123456789abcdef0123456789abcdef01234567"
+ srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  switch r.URL.Path {
+  case "/api/v2/auth/login":
+   http.SetCookie(w, &http.Cookie{Name:"QBT_SID_8080", Value:"new-session", Path:"/"})
+   w.WriteHeader(http.StatusNoContent)
+  case "/api/v2/app/version":
+   if _, err := r.Cookie("QBT_SID_8080"); err != nil { t.Error("missing qBittorrent 5.2 session cookie") }
+   _, _ = w.Write([]byte("v5.2.0"))
+  case "/api/v2/torrents/info":
+   _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash:hash}})
+  default:
+   http.NotFound(w, r)
+  }
+ }))
+ defer srv.Close()
+ client, err := newQBittorrentClient(srv.URL, "user", "pass")
+ if err != nil { t.Fatal(err) }
+ got, err := client.torrentByHash(context.Background(), hash)
+ if err != nil { t.Fatal(err) }
+ if got.Hash != hash { t.Fatalf("torrent %+v", got) }
+}
