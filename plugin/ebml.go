@@ -32,6 +32,11 @@ const (
 	ebmlIDVideo = 0xE0
 	ebmlIDPixelWidth = 0xB0
 	ebmlIDPixelHeight = 0xBA
+	ebmlIDColour = 0x55B0
+	ebmlIDTransferCharacteristics = 0x55BA
+	ebmlIDColourPrimaries = 0x55BB
+	ebmlIDMaxCLL = 0x55BC
+	ebmlIDMaxFALL = 0x55BD
 	ebmlIDAudio = 0xE1
 	ebmlIDChannels = 0x9F
 	ebmlIDSamplingFrequency = 0xB5
@@ -51,6 +56,10 @@ type mediaTrackMetadata struct {
 	Height uint64
 	Channels uint64
 	SampleRate float64
+	TransferCharacteristics uint64
+	ColourPrimaries uint64
+	MaxCLL uint64
+	MaxFALL uint64
 }
 
 type mediaMetadata struct {
@@ -260,6 +269,37 @@ func parseEBMLVideo(data []byte, track *mediaTrackMetadata) error {
 			track.Width, err = ebmlUnsigned(data[child.payload:child.end])
 		case ebmlIDPixelHeight:
 			track.Height, err = ebmlUnsigned(data[child.payload:child.end])
+		case ebmlIDColour:
+			err = parseEBMLColour(data[child.payload:child.end], track)
+		}
+		if err != nil {
+			return err
+		}
+		offset = child.end
+	}
+	return nil
+}
+
+func parseEBMLColour(data []byte, track *mediaTrackMetadata) error {
+	count := 0
+	for offset := 0; offset < len(data); {
+		count++
+		if count > maxEBMLElementCount {
+			return errMalformedEBML
+		}
+		child, err := readEBMLElement(data, offset)
+		if err != nil || child.unknownSize || child.end > len(data) {
+			return errMetadataIncomplete
+		}
+		switch child.id {
+		case ebmlIDTransferCharacteristics:
+			track.TransferCharacteristics, err = ebmlUnsigned(data[child.payload:child.end])
+		case ebmlIDColourPrimaries:
+			track.ColourPrimaries, err = ebmlUnsigned(data[child.payload:child.end])
+		case ebmlIDMaxCLL:
+			track.MaxCLL, err = ebmlUnsigned(data[child.payload:child.end])
+		case ebmlIDMaxFALL:
+			track.MaxFALL, err = ebmlUnsigned(data[child.payload:child.end])
 		}
 		if err != nil {
 			return err
