@@ -288,6 +288,9 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 				break
 			}
 		}
+		if !manualForcedConfigured && aiKey == "" {
+			decision = addAIReview(decision, "Aucune règle manuelle ni clé IA n'est configurée pour évaluer le besoin de sous-titres forcés.")
+		}
 		if aiKey != "" && !manualForcedConfigured {
 			if forcedSubtitleTrackPresent(metadata, targetLanguage) {
 				decision = markPassWhenAIRequirementSatisfied(decision, fmt.Sprintf("Une piste de sous-titres forcés en %s est déjà présente.", canonicalLanguage(targetLanguage)))
