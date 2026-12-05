@@ -137,8 +137,8 @@ func main() {
 			}
 			reconcileCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 			active, err := api.reconcile(reconcileCtx)
-			cancel()
 			if err != nil {
+				cancel()
 				log.Printf("HolyArrs reconciliation failed: %v", err)
 				continue
 			}
@@ -152,6 +152,7 @@ func main() {
 					log.Printf("could not clear pending grab event %d: %v", ev.ID, err)
 				}
 			}
+			cancel()
 		}
 	}
 }
