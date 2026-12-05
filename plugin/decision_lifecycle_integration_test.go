@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 )
 
@@ -93,10 +92,6 @@ func TestDecisionActionLifecycleAcrossPersistedStore(t *testing.T) {
 				t.Fatalf("remote calls remove=%d pause=%d, want %d/%d", removeCalls, pauseCalls, test.wantRemove, test.wantPause)
 			}
 
-			// Ensure the durable store file exists as a restart would require.
-			if _, err := filepath.Abs(dataDir); err != nil {
-				t.Fatal(err)
-			}
 		})
 	}
 }
