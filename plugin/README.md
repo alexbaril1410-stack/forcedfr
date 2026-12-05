@@ -40,6 +40,6 @@ Voir `ROADMAP.md` pour le suivi détaillé. Les tests unitaires et la vérificat
 
 Le plugin sait maintenant sélectionner prudemment un fichier vidéo candidat dans un torrent. Les torrents contenant plusieurs vidéos comparables restent volontairement ambigus et ne sont pas devinés.
 
-Les briques de lecture partielle sont en cours : lecture des propriétés de pièces qBittorrent, calcul conservateur des octets contigus disponibles, lecture limitée à 32 Mio dans un volume autorisé, contrôle des liens symboliques et premier parseur EBML/Matroska pour les pistes audio, sous-titres et vidéo. Les informations extraites comprennent notamment les langues, codecs, drapeaux forcé/par défaut, dimensions, canaux audio et quelques données HDR.
+Les briques de lecture partielle comprennent la lecture des propriétés de pièces qBittorrent, le calcul conservateur des octets contigus disponibles, la lecture limitée à 32 Mio dans un volume autorisé, le contrôle des liens symboliques et des parseurs EBML/Matroska et ISO BMFF/MP4. Le parseur MP4 recherche aussi `moov` dans le suffixe lorsque cette boîte est placée à la fin. Les informations extraites comprennent notamment les langues, codecs, drapeaux forcés explicitement signalés, dimensions, canaux audio, données couleur HDR et indicateurs Dolby Vision pris en charge.
 
 Ces composants sont testés avec des données synthétiques et la CI. Ils ne déclenchent encore aucune décision PASS/REJECT/REVIEW, ne modifient pas automatiquement le torrent et ne constituent pas encore une intégration prête pour la production.
