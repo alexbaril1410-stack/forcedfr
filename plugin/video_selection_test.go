@@ -84,7 +84,7 @@ func TestSelectMainVideoFileNoCandidate(t *testing.T) {
 
 
 func TestAvailableFilePrefixBytesRequiresContiguousDownloadedPieces(t *testing.T) {
-	file := qBittorrentFile{Size: 4000, PieceRange: []int{0, 3}}
+	file := qBittorrentFile{Index: 2, Size: 4000, PieceRange: []int{0, 3}}
 	states := []int{2, 2, 1, 0}
 	if got := availableFilePrefixBytes(states, file, 1000, 3500, 2000); got != 1001 {
 		t.Fatalf("available prefix = %d, want 1001", got)
@@ -96,7 +96,7 @@ func TestAvailableFilePrefixBytesRequiresContiguousDownloadedPieces(t *testing.T
 }
 
 func TestAvailableFilePrefixBytesRejectsUnknownGeometryAndIncompleteFirstPiece(t *testing.T) {
-	file := qBittorrentFile{Size: 2000, PieceRange: []int{1, 2}}
+	file := qBittorrentFile{Index: 1, Size: 2000, PieceRange: []int{1, 2}}
 	if got := availableFilePrefixBytes([]int{0, 2, 2}, file, 1000, 2500, 2000); got != 501 {
 		t.Fatalf("available prefix = %d, want 501", got)
 	}
@@ -109,7 +109,7 @@ func TestAvailableFilePrefixBytesRejectsUnknownGeometryAndIncompleteFirstPiece(t
 }
 
 func TestAvailableFilePrefixBytesHandlesSingleShortFinalPiece(t *testing.T) {
-	file := qBittorrentFile{Size: 400, PieceRange: []int{2, 2}}
+	file := qBittorrentFile{Index: 2, Size: 400, PieceRange: []int{2, 2}}
 	if got := availableFilePrefixBytes([]int{0, 0, 2}, file, 1000, 2400, 1000); got != 0 {
 		t.Fatalf("available prefix from short final piece = %d, want 0", got)
 	}
