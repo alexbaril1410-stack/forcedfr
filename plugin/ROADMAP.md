@@ -90,9 +90,9 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [ ] Prévoir des réglages de seuils et un mode observation sans action destructive.
 
 ### Lot 8 — Validation et publication
-- [ ] Tests unitaires et tests d'intégration.
+- [x] Tests unitaires et tests simulés d'intégration HolyArrs/qBittorrent (CI réussie) ; les essais contre les instances réelles restent à faire.
 - [ ] Validation du manifeste avec les outils HolyArrs.
-- [ ] Compilation CGO_ENABLED=0 pour linux/amd64, linux/arm64 et linux/arm/v7.
+- [x] Compilation CGO_ENABLED=0 pour linux/amd64, linux/arm64 et linux/arm/v7 (CI réussie).
 - [ ] Essais en environnement de test avec torrents légaux et fichiers de test.
 - [ ] Vérifier pause, reprise, refus, recherche suivante et règles de seeding.
 - [ ] Rédiger la documentation d'installation et de dépannage.
