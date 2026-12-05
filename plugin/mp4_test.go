@@ -10,7 +10,7 @@ func TestParseMP4MetadataExtractsVideoAudioAndForcedSubtitle(t *testing.T) {
 	videoEntryPayload := make([]byte, 78)
 	binary.BigEndian.PutUint16(videoEntryPayload[24:26], 1920)
 	binary.BigEndian.PutUint16(videoEntryPayload[26:28], 1080)
-	videoEntryPayload = append(videoEntryPayload, mp4BoxBytes("colr", append([]byte("nclx"), 0, 9, 0, 16, 0, 9, 0x80)... )...)
+	videoEntryPayload = append(videoEntryPayload, mp4BoxBytes("colr", append([]byte("nclx"), 0, 9, 0, 16, 0, 9, 0x80))...)
 	videoEntry := mp4BoxBytes("hvc1", videoEntryPayload)
 
 	audioEntryPayload := make([]byte, 28)
