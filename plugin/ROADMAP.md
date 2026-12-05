@@ -45,7 +45,7 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [ ] Implémenter l'authentification Web API et la gestion de session/cookie (code et test d'intégration simulé ajoutés, exécution à confirmer).
 - [ ] Lire la version de qBittorrent et retrouver un torrent par son empreinte (code et test simulé ajoutés, exécution à confirmer).
 - [ ] Vérifier les capacités disponibles selon la version installée.
-- [ ] Faire correspondre les chemins qBittorrent aux volumes autorisés visibles par le plugin.
+- [ ] Ajouter et valider les correspondances entre chemins qBittorrent et volumes autorisés ; code et tests unitaires ajoutés, validation CI en cours.
 - [ ] Lire les informations torrent et les fichiers (tailles, progression, priorités et plages de pièces) — code et tests simulés ajoutés, exécution à confirmer.
 - [ ] Mettre en place une réconciliation tolérante aux changements d'état.
 - [ ] Ne jamais journaliser les secrets ni les cookies.
@@ -100,4 +100,4 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 
 ## État actuel
 
-Le socle, le client HTTP HolyArrs, la lecture des téléchargements, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. Le plugin peut identifier un téléchargement HolyArrs, demander à qBittorrent le torrent correspondant par empreinte et récupérer les métadonnées de ses fichiers. La réconciliation périodique inventorie les téléchargements actifs et réessaie les événements `download.grab` conservés dans une file persistante ; la reconstruction complète après perte d'événements reste à terminer. Les chemins de stockage ne sont pas encore rapprochés, aucune priorité de pièce n'est modifiée et aucun fichier partiel n'est analysé. Les tests d'intégration réels avec une instance HolyArrs et qBittorrent restent à effectuer. Aucun usage en production.
+Le socle, le client HTTP HolyArrs, la lecture des téléchargements, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. Le plugin peut identifier un téléchargement HolyArrs, demander à qBittorrent le torrent correspondant par empreinte et récupérer les métadonnées de ses fichiers. La réconciliation périodique inventorie les téléchargements actifs et réessaie les événements `download.grab` conservés dans une file persistante ; la reconstruction complète après perte d'événements reste à terminer. Une première couche de correspondance des chemins qBittorrent vers les volumes autorisés est ajoutée, mais reste à valider en CI et en situation réelle. Aucune priorité de pièce n'est modifiée et aucun fichier partiel n'est analysé. Les tests d'intégration réels avec une instance HolyArrs et qBittorrent restent à effectuer. Aucun usage en production.
