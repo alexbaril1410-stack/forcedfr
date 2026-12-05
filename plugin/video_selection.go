@@ -153,3 +153,54 @@ func isPrimaryVideoPath(name string) bool {
 	}
 	return true
 }
+
+
+// availableFileSuffixBytes returns a conservative contiguous suffix length
+// from the file's final pieces. lastFileIndex is the highest qBittorrent file
+// index in the torrent; only that file has a known end offset.
+func availableFileSuffixBytes(states []int, file qBittorrentFile, pieceSize, totalSize, maxBytes int64, lastFileIndex int) int64 {
+	if len(file.PieceRange) != 2 || pieceSize <= 0 || totalSize <= 0 || maxBytes <= 0 || file.Size <= 0 {
+		return 0
+	}
+	start, end := file.PieceRange[0], file.PieceRange[1]
+	if start < 0 || end < start || end >= len(states) {
+		return 0
+	}
+	expectedPieces := (totalSize + pieceSize - 1) / pieceSize
+	if expectedPieces != int64(len(states)) {
+		return 0
+	}
+	contiguous := 0
+	for i := end; i >= start; i-- {
+		if states[i] != 2 {
+			break
+		}
+		contiguous++
+	}
+	if contiguous == 0 {
+		return 0
+	}
+	span := int64(contiguous) * pieceSize
+	if end == len(states)-1 {
+		lastPieceSize := totalSize - int64(len(states)-1)*pieceSize
+		if lastPieceSize <= 0 || lastPieceSize > pieceSize {
+			return 0
+		}
+		span -= pieceSize - lastPieceSize
+	}
+	guaranteed := span - (pieceSize - 1)
+	if file.Index == lastFileIndex {
+		// The last torrent file ends at total_size, so the final byte offset is known.
+		guaranteed = span
+	}
+	if guaranteed <= 0 {
+		return 0
+	}
+	if guaranteed > file.Size {
+		guaranteed = file.Size
+	}
+	if guaranteed > maxBytes {
+		guaranteed = maxBytes
+	}
+	return guaranteed
+}
