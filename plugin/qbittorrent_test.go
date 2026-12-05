@@ -40,3 +40,37 @@ func TestQBittorrentClientLogsInAndFindsTorrentByHash(t *testing.T) {
  if err != nil { t.Fatal(err) }
  if len(files) != 1 || files[0].Name != "Film.mkv" || files[0].PieceRange[1] != 12 { t.Fatalf("files %+v", files) }
 }
+
+
+func TestQBittorrentClientSetsAndVerifiesSequentialAndFirstLastOptions(t *testing.T) {
+ const hash = "0123456789abcdef0123456789abcdef01234567"
+ sequential, firstLast := false, false
+ srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  switch r.URL.Path {
+  case "/api/v2/auth/login":
+   http.SetCookie(w, &http.Cookie{Name:"SID", Value:"test-session", Path:"/"})
+   _, _ = w.Write([]byte("Ok."))
+  case "/api/v2/app/version":
+   _, _ = w.Write([]byte("v5.1.0"))
+  case "/api/v2/torrents/info":
+   _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash:hash, SequentialDownload:sequential, FirstLastPiecePriority:firstLast}})
+  case "/api/v2/torrents/toggleSequentialDownload":
+   sequential = !sequential
+   w.WriteHeader(http.StatusOK)
+  case "/api/v2/torrents/toggleFirstLastPiecePrio":
+   firstLast = !firstLast
+   w.WriteHeader(http.StatusOK)
+  default:
+   http.NotFound(w, r)
+  }
+ }))
+ defer srv.Close()
+ client, err := newQBittorrentClient(srv.URL, "user", "pass")
+ if err != nil { t.Fatal(err) }
+ if err := client.setSequentialDownload(context.Background(), hash, true); err != nil { t.Fatal(err) }
+ if err := client.setFirstLastPiecePriority(context.Background(), hash, true); err != nil { t.Fatal(err) }
+ if !sequential || !firstLast { t.Fatalf("options not enabled: sequential=%v firstLast=%v", sequential, firstLast) }
+ if err := client.setSequentialDownload(context.Background(), hash, false); err != nil { t.Fatal(err) }
+ if err := client.setFirstLastPiecePriority(context.Background(), hash, false); err != nil { t.Fatal(err) }
+ if sequential || firstLast { t.Fatalf("options not restored: sequential=%v firstLast=%v", sequential, firstLast) }
+}
