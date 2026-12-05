@@ -273,3 +273,52 @@ func TestPendingDecisionActionsRemainInactiveInObserveMode(t *testing.T) {
 		t.Fatalf("observe mode made %d remote action calls", actionCalls)
 	}
 }
+
+func TestPauseRetryAfterRemoteSuccessDoesNotClaimPluginOwnedPause(t *testing.T) {
+	paused := false
+	pauseCalls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/downloads/view":
+			state := "downloading"
+			if paused {
+				state = "paused"
+			}
+			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{
+				Downloads: []holyArrsDownload{{ID: 42, Active: true, State: state}},
+			})
+		case "/api/v1/downloads/42/pause":
+			pauseCalls++
+			paused = true // Simulate HolyArrs pausing before the plugin checkpoints it.
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client, err := newHolyArrsClient(server.URL, "holy-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := client.pauseDownload(context.Background(), 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != "paused_for_review" {
+		t.Fatalf("first pause state = %q, want paused_for_review", first)
+	}
+
+	// After a crash, the plugin cannot prove who paused the download. It must
+	// preserve that ambiguity rather than expose the manual-resume action.
+	retried, err := client.pauseDownload(context.Background(), 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retried != "already_paused" {
+		t.Fatalf("retry state = %q, want already_paused", retried)
+	}
+	if pauseCalls != 1 {
+		t.Fatalf("pause calls = %d, want 1", pauseCalls)
+	}
+}
