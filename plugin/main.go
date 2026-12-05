@@ -165,6 +165,7 @@ func main() {
 		}
 	}
 	go readPluginEvents(ctx, os.Stdin, state, api, qbit, pending, cfg.pathResolver, inspections, optionStore)
+	go serveInspectionPage(ctx, api, inspections)
 
 	log.Printf("Forced Detect started; HolyArrs event stream connected to stdin")
 	ticker := time.NewTicker(cfg.pollInterval)
