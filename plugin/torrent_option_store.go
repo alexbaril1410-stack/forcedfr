@@ -48,7 +48,11 @@ func (s *torrentOptionStore) put(row torrentOptionSnapshot) error {
  if key=="" { return errors.New("torrent hash is required for option snapshot") }
  if _,ok:=s.snapshots[key]; ok { return nil }
  s.snapshots[key]=row
- return s.saveLocked()
+ if err:=s.saveLocked(); err!=nil {
+  delete(s.snapshots,key)
+  return err
+ }
+ return nil
 }
 func (s *torrentOptionStore) remove(hash string) error {
  s.mu.Lock(); defer s.mu.Unlock()
