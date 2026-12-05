@@ -11,6 +11,18 @@ import (
 	"time"
 )
 
+const maxInspectionHistoryEntries = 100
+
+type inspectionHistoryEntry struct {
+	At time.Time `json:"at"`
+	EventID int64 `json:"event_id"`
+	Status string `json:"status"`
+	Decision decisionStatus `json:"decision,omitempty"`
+	ActionState string `json:"action_state,omitempty"`
+	Reason string `json:"reason,omitempty"`
+	DecisionReasons []string `json:"decision_reasons,omitempty"`
+}
+
 type inspectionRecord struct {
 	EventID int64 `json:"event_id"`
 	DownloadID int64 `json:"download_id"`
@@ -30,6 +42,7 @@ type inspectionRecord struct {
 	ActionState string `json:"action_state,omitempty"`
 	DecidedAt time.Time `json:"decided_at,omitempty"`
 	CapturedAt time.Time `json:"captured_at"`
+	History []inspectionHistoryEntry `json:"history,omitempty"`
 }
 
 type inspectionStore struct {
@@ -92,6 +105,23 @@ func (s *inspectionStore) put(record inspectionRecord) error {
 		record.CapturedAt = time.Now().UTC()
 	}
 	previous, hadPrevious := s.records[key]
+	if hadPrevious {
+		record.History = append([]inspectionHistoryEntry(nil), previous.History...)
+	}
+	if !hadPrevious || inspectionStateChanged(previous, record) {
+		at := record.DecidedAt
+		if at.IsZero() {
+			at = time.Now().UTC()
+		}
+		record.History = append(record.History, inspectionHistoryEntry{
+			At: at.UTC(), EventID: record.EventID, Status: record.Status,
+			Decision: record.Decision, ActionState: record.ActionState,
+			Reason: record.Reason, DecisionReasons: append([]string(nil), record.DecisionReasons...),
+		})
+		if len(record.History) > maxInspectionHistoryEntries {
+			record.History = append([]inspectionHistoryEntry(nil), record.History[len(record.History)-maxInspectionHistoryEntries:]...)
+		}
+	}
 	s.records[key] = record
 	if err := s.saveLocked(); err != nil {
 		if hadPrevious {
@@ -167,4 +197,19 @@ func (s *inspectionStore) lock(hash string) bool {
 	}
 	s.processing[key] = true
 	return true
+}
+
+
+func inspectionStateChanged(previous, next inspectionRecord) bool {
+	if previous.Status != next.Status || previous.Decision != next.Decision ||
+		previous.ActionState != next.ActionState || previous.Reason != next.Reason ||
+		len(previous.DecisionReasons) != len(next.DecisionReasons) {
+		return true
+	}
+	for i := range previous.DecisionReasons {
+		if previous.DecisionReasons[i] != next.DecisionReasons[i] {
+			return true
+		}
+	}
+	return false
 }
