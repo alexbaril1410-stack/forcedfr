@@ -244,6 +244,9 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 			if putErr := inspections.put(record); putErr != nil {
 				return fmt.Errorf("persist review-required inspection: %w", putErr)
 			}
+			if restoreErr := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); restoreErr != nil {
+				return fmt.Errorf("restore qBittorrent settings after review: %w", restoreErr)
+			}
 			log.Printf("grab event %d metadata requires review: %s", ev.ID, record.Reason)
 			return nil
 		}
