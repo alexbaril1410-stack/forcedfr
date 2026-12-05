@@ -33,3 +33,23 @@ func TestGrabPayloadReadsTitleIDFromShowOrData(t *testing.T) {
  if err := json.Unmarshal([]byte(`{"data":{"title_id":52}}`), &data); err != nil { t.Fatal(err) }
  if data.titleID() != 52 { t.Fatalf("data title id = %d", data.titleID()) }
 }
+
+
+func TestMatchGrabUsesSlotIDsForShowPacks(t *testing.T) {
+ rows := []holyArrsDownload{
+  {ID: 21, TitleID: 77, Protocol: "torrent", DownloaderID: 2, Hash: "hash-one", Active: true,
+   Episodes: []struct { SlotID int64 `json:"slot_id"` }{{SlotID: 101}}},
+  {ID: 22, TitleID: 77, Protocol: "torrent", DownloaderID: 2, Hash: "hash-two", Active: true,
+   Episodes: []struct { SlotID int64 `json:"slot_id"` }{{SlotID: 202}}},
+ }
+ server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  _ = json.NewEncoder(w).Encode(map[string]any{"downloads": rows})
+ }))
+ defer server.Close()
+ client, err := newHolyArrsClient(server.URL, "hap_test")
+ if err != nil { t.Fatal(err) }
+ payload := json.RawMessage(`{"show":{"id":77},"data":{"slot_ids":[202]}}`)
+ got, err := client.matchGrab(context.Background(), payload)
+ if err != nil { t.Fatal(err) }
+ if got.ID != 22 { t.Fatalf("matched download id = %d, want 22", got.ID) }
+}
