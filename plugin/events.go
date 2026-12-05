@@ -93,7 +93,7 @@ func (s *eventState) commit(id int64) error {
 	return nil
 }
 
-func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient) {
+func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, api *holyArrsClient, qbit *qBittorrentClient) {
 	scanner := bufio.NewScanner(input)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 
@@ -126,7 +126,7 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 			continue
 		}
 
-		if err := handlePluginEvent(ctx, ev, api); err != nil {
+		if err := handlePluginEvent(ctx, ev, api, qbit); err != nil {
 			log.Printf("event %d (%s) was not acknowledged: %v", ev.ID, ev.Event, err)
 			continue
 		}
@@ -142,14 +142,21 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 	}
 }
 
-func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient) error {
+func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient, qbit *qBittorrentClient) error {
 	switch ev.Event {
 	case "download.grab":
 		matched, err := api.matchGrab(ctx, ev.Payload)
 		if err != nil {
 			return fmt.Errorf("resolve grabbed download: %w", err)
 		}
-		log.Printf("grab event %d resolved to HolyArrs download %d (client %d, title %q)", ev.ID, matched.ID, matched.DownloaderID, matched.Title)
+		if qbit == nil {
+			return fmt.Errorf("qBittorrent client is not configured")
+		}
+		torrent, err := qbit.torrentByHash(ctx, matched.Hash)
+		if err != nil {
+			return fmt.Errorf("find matching torrent in qBittorrent: %w", err)
+		}
+		log.Printf("grab event %d resolved to HolyArrs download %d and qBittorrent torrent %q (%.1f%%)", ev.ID, matched.ID, torrent.Name, torrent.Progress*100)
 	case "download.done", "download.failed", "download.rejected", "download.vanished":
 		log.Printf("download lifecycle event received: %s (event id %d)", ev.Event, ev.ID)
 	default:
