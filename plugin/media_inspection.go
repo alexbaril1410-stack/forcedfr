@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"path"
+	"strings"
 )
 
 // inspectMatroskaFile reads no more than the prefix proven complete by the
@@ -59,4 +61,24 @@ func inspectMP4File(root, relativePath string, states []int, file qBittorrentFil
 		}
 	}
 	return mediaMetadata{}, totalRead, errMetadataIncomplete
+}
+
+
+// inspectMediaFile dispatches to the supported container parser and supplies
+// the last file index needed to validate a torrent's final byte boundary.
+func inspectMediaFile(root, relativePath string, states []int, files []qBittorrentFile, selected qBittorrentFile, properties qBittorrentTorrentProperties, maxBytes int64) (mediaMetadata, int64, error) {
+	lastFileIndex := -1
+	for _, file := range files {
+		if file.Index > lastFileIndex {
+			lastFileIndex = file.Index
+		}
+	}
+	switch strings.ToLower(path.Ext(selected.Name)) {
+	case ".mkv", ".mka", ".mks", ".webm":
+		return inspectMatroskaFile(root, relativePath, states, selected, properties, maxBytes)
+	case ".mp4", ".m4v", ".mov":
+		return inspectMP4File(root, relativePath, states, selected, properties, lastFileIndex, maxBytes)
+	default:
+		return mediaMetadata{}, 0, errUnsupportedContainer
+	}
 }
