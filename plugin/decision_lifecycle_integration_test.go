@@ -126,3 +126,44 @@ func TestDecisionActionLifecycleObserveModeNeverCallsRemoteActions(t *testing.T)
 		t.Fatalf("observe mode made %d remote action calls", actionCalls)
 	}
 }
+
+func TestRejectDownloadRetryAfterRemoteSuccessIsIdempotent(t *testing.T) {
+	active := true
+	removeCalls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/downloads/view":
+			state := "downloading"
+			if !active {
+				state = "removed"
+			}
+			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{
+				Downloads: []holyArrsDownload{{ID: 42, Active: active, State: state}},
+			})
+		case "/api/v1/downloads/42/remove":
+			removeCalls++
+			active = false // HolyArrs accepted the first request before our local checkpoint.
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	api, err := newHolyArrsClient(server.URL, "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// First call succeeds remotely. Simulate a crash before ActionState is saved
+	// by invoking the same pending action again after the remote row disappears.
+	if err := api.rejectDownload(context.Background(), 42); err != nil {
+		t.Fatal(err)
+	}
+	if err := api.rejectDownload(context.Background(), 42); err != nil {
+		t.Fatal(err)
+	}
+	if removeCalls != 1 {
+		t.Fatalf("remote remove calls = %d, want exactly 1 after retry", removeCalls)
+	}
+}
