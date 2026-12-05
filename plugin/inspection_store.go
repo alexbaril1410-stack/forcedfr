@@ -19,6 +19,7 @@ type inspectionHistoryEntry struct {
 	Status string `json:"status"`
 	Decision decisionStatus `json:"decision,omitempty"`
 	ActionState string `json:"action_state,omitempty"`
+	NotificationState string `json:"notification_state,omitempty"`
 	Reason string `json:"reason,omitempty"`
 	DecisionReasons []string `json:"decision_reasons,omitempty"`
 }
@@ -118,7 +119,7 @@ func (s *inspectionStore) put(record inspectionRecord) error {
 		}
 		record.History = append(record.History, inspectionHistoryEntry{
 			At: at.UTC(), EventID: record.EventID, Status: record.Status,
-			Decision: record.Decision, ActionState: record.ActionState,
+			Decision: record.Decision, ActionState: record.ActionState, NotificationState: record.NotificationState,
 			Reason: record.Reason, DecisionReasons: append([]string(nil), record.DecisionReasons...),
 		})
 		if len(record.History) > maxInspectionHistoryEntries {
