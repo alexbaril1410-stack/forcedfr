@@ -202,3 +202,15 @@ func (c *qBittorrentClient) restorePartialInspection(ctx context.Context, hash s
  if err := store.remove(hash); err != nil { return fmt.Errorf("remove restored qBittorrent snapshot: %w", err) }
  return nil
 }
+
+func filePiecePrefixDownloaded(states []int, file qBittorrentFile, pieces int) bool {
+ if len(file.PieceRange) != 2 || pieces <= 0 { return false }
+ start, end := file.PieceRange[0], file.PieceRange[1]
+ if start < 0 || end < start || end >= len(states) { return false }
+ last := start + pieces - 1
+ if last > end { last = end }
+ for i := start; i <= last; i++ {
+  if states[i] != 2 { return false }
+ }
+ return true
+}
