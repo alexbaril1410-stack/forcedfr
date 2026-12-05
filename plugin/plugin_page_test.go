@@ -1,6 +1,10 @@
 package main
 
-import (\n\t"context"\n\t"encoding/json"\n\t"net/http"\n\t"net/http/httptest"
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
