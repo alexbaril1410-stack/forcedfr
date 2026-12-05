@@ -1,0 +1,55 @@
+name: Forced Detect Go checks
+
+on:
+  push:
+    branches:
+      - feature/forced-detect
+    paths:
+      - "plugin/**"
+      - ".github/workflows/forced-detect-ci.yml"
+  pull_request:
+    paths:
+      - "plugin/**"
+      - ".github/workflows/forced-detect-ci.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: plugin/go.mod
+          cache-dependency-path: plugin/go.mod
+      - name: Format Go sources
+        working-directory: plugin
+        run: gofmt -w *.go
+      - name: Vet
+        working-directory: plugin
+        run: go vet ./...
+      - name: Unit tests
+        working-directory: plugin
+        run: go test -race ./...
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - goarch: amd64
+          - goarch: arm64
+          - goarch: arm
+            goarm: "7"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: plugin/go.mod
+      - name: Build Linux plugin
+        working-directory: plugin
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+        run: go build -trimpath -ldflags="-s -w" -o /tmp/forced-detect .
