@@ -41,6 +41,8 @@ type qBittorrentTorrent struct {
  State string `json:"state"`
  Size int64 `json:"size"`
  AmountLeft int64 `json:"amount_left"`
+ SequentialDownload bool `json:"seq_dl"`
+ FirstLastPiecePriority bool `json:"f_l_piece_prio"`
 }
 
 func newQBittorrentClient(rawURL, username, password string) (*qBittorrentClient, error) {
@@ -112,4 +114,32 @@ func (c *qBittorrentClient) torrentFiles(ctx context.Context, hash string) ([]qB
  var files []qBittorrentFile
  if err := json.Unmarshal(body, &files); err != nil { return nil, fmt.Errorf("decode qBittorrent file list: %w", err) }
  return files, nil
+}
+
+func (c *qBittorrentClient) toggleTorrentOption(ctx context.Context, endpoint, hash string) error {
+ form := url.Values{"hashes": []string{strings.ToLower(strings.TrimSpace(hash))}}
+ _, err := c.request(ctx, http.MethodPost, "/api/v2/torrents/"+endpoint, strings.NewReader(form.Encode()), "application/x-www-form-urlencoded")
+ return err
+}
+
+func (c *qBittorrentClient) setSequentialDownload(ctx context.Context, hash string, enabled bool) error {
+ current, err := c.torrentByHash(ctx, hash)
+ if err != nil { return err }
+ if current.SequentialDownload == enabled { return nil }
+ if err := c.toggleTorrentOption(ctx, "toggleSequentialDownload", hash); err != nil { return err }
+	updated, err := c.torrentByHash(ctx, hash)
+ if err != nil { return err }
+ if updated.SequentialDownload != enabled { return fmt.Errorf("qBittorrent did not apply sequential download setting") }
+ return nil
+}
+
+func (c *qBittorrentClient) setFirstLastPiecePriority(ctx context.Context, hash string, enabled bool) error {
+ current, err := c.torrentByHash(ctx, hash)
+ if err != nil { return err }
+ if current.FirstLastPiecePriority == enabled { return nil }
+ if err := c.toggleTorrentOption(ctx, "toggleFirstLastPiecePrio", hash); err != nil { return err }
+ updated, err := c.torrentByHash(ctx, hash)
+ if err != nil { return err }
+ if updated.FirstLastPiecePriority != enabled { return fmt.Errorf("qBittorrent did not apply first/last piece priority setting") }
+ return nil
 }
