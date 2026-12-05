@@ -121,6 +121,11 @@ func parseMP4Track(data []byte) (mediaTrackMetadata, error) {
 			if err := parseMP4Media(box.payload, &track, &handler); err != nil {
 				return mediaTrackMetadata{}, err
 			}
+		case "udta", "meta":
+			if mp4ForcedMarker(box.payload) {
+				track.Forced = true
+				track.ForcedKnown = true
+			}
 		}
 		offset = box.end
 	}
@@ -147,6 +152,14 @@ func parseMP4Media(data []byte, track *mediaTrackMetadata, handler *string) erro
 				return errMetadataIncomplete
 			}
 			*handler = string(box.payload[8:12])
+			switch *handler {
+			case "vide":
+				track.Type = 1
+			case "soun":
+				track.Type = 2
+			case "subt", "sbtl", "text", "clcp":
+				track.Type = 17
+			}
 		case "mdhd":
 			track.Language = parseMP4Language(box.payload)
 		case "minf":
