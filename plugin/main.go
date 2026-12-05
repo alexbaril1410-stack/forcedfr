@@ -112,7 +112,7 @@ func main() {
 	if err := state.load(); err != nil {
 		log.Printf("could not load event checkpoint: %v", err)
 	}
-	go readPluginEvents(ctx, os.Stdin, state)
+	go readPluginEvents(ctx, os.Stdin, state, api)
 
 	log.Printf("Forced Detect started; HolyArrs event stream connected to stdin")
 	ticker := time.NewTicker(cfg.pollInterval)
