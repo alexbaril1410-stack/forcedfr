@@ -161,6 +161,25 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if api == nil {
 			return fmt.Errorf("HolyArrs API client is not configured")
 		}
+		if inspections != nil && optionStore != nil {
+			for _, saved := range inspections.list() {
+				if saved.EventID != ev.ID {
+					continue
+				}
+				if !inspections.lock(saved.Hash) {
+					return fmt.Errorf("saved decision action for this torrent is already in progress")
+				}
+				defer inspections.end(saved.Hash)
+				if qbit != nil {
+					if err := qbit.restorePartialInspection(ctx, saved.Hash, optionStore); err != nil {
+						return fmt.Errorf("restore qBittorrent settings before saved decision action: %w", err)
+					}
+				} else if _, hasSnapshot := optionStore.get(saved.Hash); hasSnapshot {
+					return fmt.Errorf("qBittorrent is unavailable while a saved inspection snapshot still needs restoration")
+				}
+				return applyPendingDecisionAction(ctx, api, inspections, saved)
+			}
+		}
 		matched, err := api.matchGrab(ctx, ev.Payload)
 		if err != nil {
 			return fmt.Errorf("resolve grabbed download: %w", err)
