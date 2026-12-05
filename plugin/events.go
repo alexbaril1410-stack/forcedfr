@@ -157,6 +157,9 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient, qbit *qBittorrentClient, paths *downloadPathResolver, inspections *inspectionStore) error {
 	switch ev.Event {
 	case "download.grab":
+		if api == nil {
+			return fmt.Errorf("HolyArrs API client is not configured")
+		}
 		matched, err := api.matchGrab(ctx, ev.Payload)
 		if err != nil {
 			return fmt.Errorf("resolve grabbed download: %w", err)
