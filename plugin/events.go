@@ -165,6 +165,10 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if err != nil {
 			return fmt.Errorf("resolve grabbed download: %w", err)
 		}
+		titleContext, err := api.titleMetadata(ctx, matched.TitleID)
+		if err != nil {
+			return fmt.Errorf("load title context for media decision: %w", err)
+		}
 		if qbit == nil {
 			return fmt.Errorf("qBittorrent client is not configured")
 		}
@@ -204,7 +208,7 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		}
 		record := inspectionRecord{
 			EventID: ev.ID, DownloadID: matched.ID, TitleID: matched.TitleID,
-			Hash: matched.Hash, Status: "review_required",
+			Hash: matched.Hash, Status: "review_required", TitleContext: titleContext,
 		}
 		mainVideo, err := selectMainVideoFile(files)
 		if err != nil {
