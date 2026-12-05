@@ -12,6 +12,8 @@ Le plugin dispose maintenant d'un client HTTP HolyArrs authentifié, lit la vue 
 - Adresse de l'interface Web qBittorrent.
 - Identifiant et mot de passe qBittorrent, enregistrés dans les réglages sécurisés de HolyArrs.
 - Hôte qBittorrent ajouté à la liste des hôtes autorisés par HolyArrs.
+- Langues audio et langues de sous-titres forcés attendues, sous forme de codes séparés par des virgules.
+- Facultatif : clé API OpenAI (champ secret), modèle, langue cible des sous-titres forcés et seuil de confiance. L'hôte `api.openai.com` doit être autorisé dans les permissions réseau HolyArrs.
 
 Le chemin choisi dans les permissions doit correspondre à un chemin réellement visible depuis l'environnement du plugin. Si qBittorrent voit `/downloads` alors que le plugin voit un autre chemin, renseigner la correspondance dans le réglage « Correspondance des chemins qBittorrent », une ligne par volume au format `chemin_qBittorrent=chemin_autorisé_plugin`. La cible doit rester dans un volume approuvé.
 
