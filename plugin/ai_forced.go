@@ -252,8 +252,9 @@ func applyForcedNeedAssessment(result decisionResult, metadata mediaMetadata, ta
 	}
 	if assessment.Need == forcedNeedNo {
 		reason := fmt.Sprintf("L'évaluation IA estime qu'aucun sous-titre forcé en %s n'est nécessaire (confiance %.0f%%).", target, assessment.Confidence*100)
+		wasOnlyUnconfiguredReview := isNoPolicyOnlyReview(result)
 		result = markPassWhenAIRequirementSatisfied(result, reason)
-		if result.Status == decisionPass {
+		if result.Status == decisionPass && !wasOnlyUnconfiguredReview {
 			result.Reasons = append(result.Reasons, reason)
 		}
 		return result
@@ -274,9 +275,11 @@ func applyForcedNeedAssessment(result decisionResult, metadata mediaMetadata, ta
 			continue
 		}
 		if track.ForcedKnown && track.Forced {
-			result = markPassWhenAIRequirementSatisfied(result, fmt.Sprintf("Une piste de sous-titres forcés en %s est présente.", target))
-			if result.Status == decisionPass {
-				result.Reasons = append(result.Reasons, fmt.Sprintf("Une piste de sous-titres forcés en %s est présente.", target))
+			reason := fmt.Sprintf("Une piste de sous-titres forcés en %s est présente.", target)
+			wasOnlyUnconfiguredReview := isNoPolicyOnlyReview(result)
+			result = markPassWhenAIRequirementSatisfied(result, reason)
+			if result.Status == decisionPass && !wasOnlyUnconfiguredReview {
+				result.Reasons = append(result.Reasons, reason)
 			}
 			return result
 		}
