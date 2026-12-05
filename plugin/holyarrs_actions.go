@@ -78,3 +78,55 @@ func (c *holyArrsClient) rejectDownload(ctx context.Context, downloadID int64) e
 	}
 	return nil
 }
+
+
+// pauseDownload holds a review candidate in HolyArrs. It never resumes a
+// download that was already paused by the user or another component.
+func (c *holyArrsClient) pauseDownload(ctx context.Context, downloadID int64) (string, error) {
+	if c == nil {
+		return "", fmt.Errorf("HolyArrs API client is not configured")
+	}
+	if downloadID <= 0 {
+		return "", fmt.Errorf("invalid HolyArrs download id")
+	}
+	rows, err := c.downloads(ctx)
+	if err != nil {
+		return "", fmt.Errorf("check download before review pause: %w", err)
+	}
+	var target *holyArrsDownload
+	for i := range rows {
+		if rows[i].ID == downloadID {
+			target = &rows[i]
+			break
+		}
+	}
+	if target == nil || !target.Active {
+		return "not_active", nil
+	}
+	if strings.EqualFold(strings.TrimSpace(target.State), "paused") {
+		return "already_paused", nil
+	}
+	apiPath := "/api/v1/downloads/" + strconv.FormatInt(downloadID, 10) + "/pause"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+apiPath, nil)
+	if err != nil {
+		return "", fmt.Errorf("build HolyArrs review pause request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("Accept", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("request HolyArrs review pause: %w", err)
+	}
+	defer resp.Body.Close()
+	response, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
+	if err != nil {
+		return "", fmt.Errorf("read HolyArrs review pause response: %w", err)
+	}
+	if len(response) > 1<<20 {
+		return "", fmt.Errorf("HolyArrs review pause response exceeds 1 MiB")
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("HolyArrs review pause returned HTTP %d", resp.StatusCode)
+	}
+	return "paused_for_review", nil
+}
