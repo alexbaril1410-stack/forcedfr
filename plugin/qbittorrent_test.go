@@ -23,6 +23,9 @@ func TestQBittorrentClientLogsInAndFindsTorrentByHash(t *testing.T) {
   case "/api/v2/torrents/info":
    if _, err := r.Cookie("SID"); err != nil { t.Fatal("missing session cookie") }
    _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash:hash, Name:"Test torrent", Progress:0.2}})
+  case "/api/v2/torrents/properties":
+   if _, err := r.Cookie("SID"); err != nil { t.Fatal("missing session cookie") }
+   _ = json.NewEncoder(w).Encode(qBittorrentTorrentProperties{PieceSize: 16384, TotalSize: 49152, PiecesNum: 3})
   case "/api/v2/torrents/files":
    if _, err := r.Cookie("SID"); err != nil { t.Fatal("missing session cookie") }
    _ = json.NewEncoder(w).Encode([]qBittorrentFile{{Index:0, Name:"Film.mkv", Size:1000, Progress:0.2, Priority:1, PieceRange:[]int{0,2}, Availability:0.8}})
@@ -42,6 +45,9 @@ func TestQBittorrentClientLogsInAndFindsTorrentByHash(t *testing.T) {
  files, err := client.torrentFiles(context.Background(), hash)
  if err != nil { t.Fatal(err) }
  if len(files) != 1 || files[0].Name != "Film.mkv" || files[0].PieceRange[1] != 2 || files[0].Availability != 0.8 { t.Fatalf("files %+v", files) }
+ properties, err := client.torrentProperties(context.Background(), hash)
+ if err != nil { t.Fatal(err) }
+ if properties.PieceSize != 16384 || properties.TotalSize != 49152 || properties.PiecesNum != 3 { t.Fatalf("properties %+v", properties) }
  states, err := client.torrentPieceStates(context.Background(), hash)
  if err != nil { t.Fatal(err) }
  if filePieceRangeDownloaded(states, files[0]) { t.Fatal("file should not be considered complete while its last piece is downloading") }
