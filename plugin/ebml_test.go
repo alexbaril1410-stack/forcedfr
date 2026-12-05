@@ -49,7 +49,7 @@ func TestParseMatroskaMetadataExtractsAudioAndSubtitleTracks(t *testing.T) {
 	if got.Tracks[0].Type != 2 || got.Tracks[0].Language != "fra" || got.Tracks[0].Channels != 2 || got.Tracks[0].SampleRate != 48000 {
 		t.Fatalf("audio track = %+v", got.Tracks[0])
 	}
-	if got.Tracks[1].Type != 17 || got.Tracks[1].LanguageIETF != "fr-FR" || !got.Tracks[1].Forced {
+	if got.Tracks[1].Type != 17 || got.Tracks[1].LanguageIETF != "fr-FR" || !got.Tracks[1].Forced || !got.Tracks[1].Default {
 		t.Fatalf("subtitle track = %+v", got.Tracks[1])
 	}
 	if got.Tracks[2].Type != 1 || got.Tracks[2].Width != 1920 || got.Tracks[2].Height != 1080 {
