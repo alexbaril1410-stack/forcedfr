@@ -119,7 +119,12 @@ func evaluateMedia(metadata mediaMetadata, policy decisionPolicy) decisionResult
 	}
 
 	audioTracks := tracksOfType(metadata.Tracks, 2)
-	for _, wanted := range policy.RequiredAudioLanguages {
+	for _, rawWanted := range policy.RequiredAudioLanguages {
+		wanted := canonicalLanguage(rawWanted)
+		if wanted == "" {
+			addReview("Une langue audio obligatoire configurée est invalide.")
+			continue
+		}
 		found := false
 		unknown := false
 		for _, track := range audioTracks {
@@ -142,7 +147,12 @@ func evaluateMedia(metadata mediaMetadata, policy decisionPolicy) decisionResult
 	}
 
 	subtitleTracks := tracksOfType(metadata.Tracks, 17)
-	for _, wanted := range policy.RequiredForcedSubtitleLanguages {
+	for _, rawWanted := range policy.RequiredForcedSubtitleLanguages {
+		wanted := canonicalLanguage(rawWanted)
+		if wanted == "" {
+			addReview("Une langue de sous-titres forcés obligatoire configurée est invalide.")
+			continue
+		}
 		foundForced := false
 		unknown := false
 		for _, track := range subtitleTracks {
