@@ -40,6 +40,9 @@ type inspectionRecord struct {
 	Decision decisionStatus `json:"decision,omitempty"`
 	DecisionReasons []string `json:"decision_reasons,omitempty"`
 	ActionState string `json:"action_state,omitempty"`
+	NotificationState string `json:"notification_state,omitempty"`
+	NotificationAttempts int `json:"notification_attempts,omitempty"`
+	NotificationNextAttemptAt time.Time `json:"notification_next_attempt_at,omitempty"`
 	DecidedAt time.Time `json:"decided_at,omitempty"`
 	CapturedAt time.Time `json:"captured_at"`
 	History []inspectionHistoryEntry `json:"history,omitempty"`
@@ -202,7 +205,7 @@ func (s *inspectionStore) lock(hash string) bool {
 
 func inspectionStateChanged(previous, next inspectionRecord) bool {
 	if previous.Status != next.Status || previous.Decision != next.Decision ||
-		previous.ActionState != next.ActionState || previous.Reason != next.Reason ||
+		previous.ActionState != next.ActionState || previous.NotificationState != next.NotificationState || previous.Reason != next.Reason ||
 		len(previous.DecisionReasons) != len(next.DecisionReasons) {
 		return true
 	}
