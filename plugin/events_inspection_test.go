@@ -156,3 +156,36 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestGrabRetryAppliesSavedDecisionEvenWhenDownloadIsNoLongerActive(t *testing.T) {
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "enforce")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/downloads/view" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{}})
+	}))
+	defer server.Close()
+	api, err := newHolyArrsClient(server.URL, "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inspections := newInspectionStore(t.TempDir())
+	record := inspectionRecord{
+		EventID: 77, DownloadID: 42, TitleID: 123, Hash: "finished-hash",
+		Status: "metadata_ready", Decision: decisionReject, ActionState: "pending",
+	}
+	if err := inspections.put(record); err != nil {
+		t.Fatal(err)
+	}
+	event := pluginEvent{Event: "download.grab", ID: 77}
+	if err := handlePluginEvent(context.Background(), event, api, nil, nil, inspections, newTorrentOptionStore(t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	saved, ok := inspections.get("finished-hash")
+	if !ok || saved.ActionState != "applied" {
+		t.Fatalf("saved decision = %+v, found=%v", saved, ok)
+	}
+}
