@@ -114,3 +114,23 @@ func TestAvailableFilePrefixBytesHandlesSingleShortFinalPiece(t *testing.T) {
 		t.Fatalf("available prefix from short final piece = %d, want 0", got)
 	}
 }
+
+
+func TestAvailableFileSuffixBytesRequiresContiguousDownloadedPieces(t *testing.T) {
+	file := qBittorrentFile{Index: 1, Size: 4000, PieceRange: []int{0, 3}}
+	states := []int{0, 2, 2, 2}
+	if got := availableFileSuffixBytes(states, file, 1000, 3500, 2000, 2); got != 1001 {
+		t.Fatalf("available suffix = %d, want 1001", got)
+	}
+	states[0] = 2
+	if got := availableFileSuffixBytes(states, file, 1000, 3500, 2000, 2); got != 2000 {
+		t.Fatalf("available suffix with all pieces = %d, want 2000", got)
+	}
+}
+
+func TestAvailableFileSuffixBytesUsesKnownLastFileEnd(t *testing.T) {
+	file := qBittorrentFile{Index: 2, Size: 500, PieceRange: []int{2, 2}}
+	if got := availableFileSuffixBytes([]int{0, 0, 2}, file, 1000, 2500, 1000, 2); got != 500 {
+		t.Fatalf("available suffix for last file = %d, want 500", got)
+	}
+}
