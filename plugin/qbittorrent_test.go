@@ -118,7 +118,7 @@ func TestQBittorrentClientAcceptsV52NoContentLoginAndSendsReferer(t *testing.T) 
 }
 
 
-func TestQBittorrentPartialInspectionRestoresOriginalModes(t *testing.T) {
+func TestQBittorrentPartialInspectionOnlyPrioritizesFirstAndLastPieces(t *testing.T) {
  const hash = "0123456789abcdef0123456789abcdef01234567"
  sequential, firstLast := false, false
  srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -145,7 +145,7 @@ func TestQBittorrentPartialInspectionRestoresOriginalModes(t *testing.T) {
  if err != nil { t.Fatal(err) }
  store := newTorrentOptionStore(t.TempDir())
  if err := client.preparePartialInspection(context.Background(), hash, store); err != nil { t.Fatal(err) }
- if !sequential || !firstLast { t.Fatalf("inspection modes not enabled: %v %v", sequential, firstLast) }
+ if sequential || !firstLast { t.Fatalf("inspection must preserve sequential mode and enable first/last priority: %v %v", sequential, firstLast) }
  snapshot, ok := store.get(hash)
  if !ok || snapshot.SequentialDownload || snapshot.FirstLastPiecePriority { t.Fatalf("original settings not preserved: %+v", snapshot) }
  if err := client.restorePartialInspection(context.Background(), hash, store); err != nil { t.Fatal(err) }
