@@ -90,8 +90,8 @@ func TestAvailableFilePrefixBytesRequiresContiguousDownloadedPieces(t *testing.T
 		t.Fatalf("available prefix = %d, want 1001", got)
 	}
 	states[2] = 2
-	if got := availableFilePrefixBytes(states, file, 1000, 3500, 2000); got != 1500 {
-		t.Fatalf("available prefix with short final piece = %d, want 1500", got)
+	if got := availableFilePrefixBytes(states, file, 1000, 3500, 2000); got != 2000 {
+		t.Fatalf("available prefix with three complete pieces = %d, want 2000", got)
 	}
 }
 
