@@ -38,6 +38,8 @@ type pluginPageAnswer struct {
 type inspectionPageRow struct {
 	Title               string
 	FileName            string
+	DownloadID          int64
+	CanResume           bool
 	Decision            string
 	Status              string
 	ActionState         string
@@ -72,6 +74,7 @@ h2{font-size:1.08rem;margin:0 0 5px}.meta{font-size:.84rem;color:GrayText}
 .reason{margin:12px 0 0;line-height:1.5;overflow-wrap:anywhere}
 .details{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:.85rem;color:GrayText}
 .empty{border:1px dashed color-mix(in srgb,CanvasText 28%,transparent);border-radius:12px;padding:28px;text-align:center;color:GrayText}
+.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}.resume{background:color-mix(in srgb,CanvasText 10%,Canvas);font-weight:600}.action-result{font-size:.85rem;color:GrayText}
 footer{margin-top:22px;color:GrayText;font-size:.82rem}
 @media(max-width:600px){body{padding:16px}.top{display:block}.tags{margin-top:10px}}
 </style>
@@ -103,6 +106,7 @@ footer{margin-top:22px;color:GrayText;font-size:.82rem}
 <span>Notification : {{.NotificationState}}</span>
 <span>{{.HistoryCount}} transition(s)</span>
 </div>
+{{if .CanResume}}<div class="actions"><button type="button" class="resume" data-download-id="{{.DownloadID}}">Valider et reprendre le téléchargement</button><span class="action-result" role="status" aria-live="polite"></span></div>{{end}}
 </article>
 {{end}}
 </section>
@@ -114,6 +118,10 @@ footer{margin-top:22px;color:GrayText;font-size:.82rem}
 <script>
 const filter=document.getElementById('filter');
 filter?.addEventListener('input',()=>{const q=filter.value.trim().toLocaleLowerCase();let shown=0;document.querySelectorAll('article[data-search]').forEach(card=>{const match=card.dataset.search.toLocaleLowerCase().includes(q);card.hidden=!match;if(match)shown++});const empty=document.getElementById('no-match');if(empty)empty.hidden=shown!==0});
+let nextCall=1;
+const pending=new Map();
+window.addEventListener('message',event=>{const message=event.data;if(!message||!pending.has(message.id))return;const item=pending.get(message.id);pending.delete(message.id);clearTimeout(item.timer);item.button.disabled=false;if(message.status===200){item.result.textContent='Reprise demandée. Actualisez la page pour vérifier le nouvel état.';item.button.textContent='Reprise demandée';item.button.disabled=true}else{item.result.textContent='La reprise a été refusée (HTTP '+message.status+'). Vérifiez les droits et l’état du téléchargement.'}});
+document.querySelectorAll('button.resume[data-download-id]').forEach(button=>button.addEventListener('click',()=>{const id=button.dataset.downloadId;if(!/^\\d+$/.test(id||''))return;const result=button.parentElement.querySelector('.action-result');if(!result)return;button.disabled=true;result.textContent='Demande de reprise…';const callId='forced-detect-'+(nextCall++);const timer=setTimeout(()=>{pending.delete(callId);button.disabled=false;result.textContent='Aucune réponse de HolyArrs. Vérifiez l’état du téléchargement avant de réessayer.'},15000);pending.set(callId,{button,result,timer});parent.postMessage({id:callId,method:'POST',path:'/api/v1/downloads/'+id+'/resume'},'*')}));
 </script>
 </body>
 </html>`))
@@ -138,6 +146,8 @@ func renderInspectionPage(records []inspectionRecord) ([]byte, error) {
 		row := inspectionPageRow{
 			Title: strings.TrimSpace(record.TitleContext.Name),
 			FileName: path.Base(record.FileName),
+			DownloadID: record.DownloadID,
+			CanResume: record.Decision == decisionReview && record.ActionState == "paused_for_review" && record.DownloadID > 0,
 			Decision: string(record.Decision),
 			Status: record.Status,
 			ActionState: record.ActionState,
