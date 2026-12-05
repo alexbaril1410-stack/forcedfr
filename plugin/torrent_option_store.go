@@ -55,9 +55,30 @@ func (s *torrentOptionStore) put(row torrentOptionSnapshot) error {
  return nil
 }
 func (s *torrentOptionStore) remove(hash string) error {
- s.mu.Lock(); defer s.mu.Unlock()
- delete(s.snapshots,strings.ToLower(hash))
- return s.saveLocked()
+ s.mu.Lock()
+ defer s.mu.Unlock()
+ key := strings.ToLower(hash)
+ previous, ok := s.snapshots[key]
+ if !ok {
+  return nil
+ }
+ delete(s.snapshots, key)
+ if err := s.saveLocked(); err != nil {
+  s.snapshots[key] = previous
+  return err
+ }
+ return nil
+}
+
+func (s *torrentOptionStore) list() []torrentOptionSnapshot {
+ s.mu.Lock()
+ defer s.mu.Unlock()
+ rows := make([]torrentOptionSnapshot, 0, len(s.snapshots))
+ for _, row := range s.snapshots {
+  rows = append(rows, row)
+ }
+ sort.Slice(rows, func(i, j int) bool { return rows[i].Hash < rows[j].Hash })
+ return rows
 }
 func (s *torrentOptionStore) saveLocked() error {
  rows:=make([]torrentOptionSnapshot,0,len(s.snapshots))
