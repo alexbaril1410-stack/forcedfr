@@ -343,6 +343,9 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 
 
 func applyPendingDecisionAction(ctx context.Context, api *holyArrsClient, inspections *inspectionStore, record inspectionRecord) error {
+	if decisionModeFromEnvironment() != "enforce" {
+		return nil
+	}
 	if api == nil {
 		return fmt.Errorf("HolyArrs API client is not configured for decision action")
 	}
