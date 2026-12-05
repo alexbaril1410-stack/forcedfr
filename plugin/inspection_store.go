@@ -148,3 +148,20 @@ func (s *inspectionStore) end(hash string) {
 	delete(s.processing, strings.ToLower(strings.TrimSpace(hash)))
 	s.mu.Unlock()
 }
+
+
+// lock claims a torrent for one event/reconciliation worker, including when
+// a decision record already exists and a pending remote action must be retried.
+func (s *inspectionStore) lock(hash string) bool {
+	key := strings.ToLower(strings.TrimSpace(hash))
+	if key == "" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.processing[key] {
+		return false
+	}
+	s.processing[key] = true
+	return true
+}
