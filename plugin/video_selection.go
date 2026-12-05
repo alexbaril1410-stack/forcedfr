@@ -75,6 +75,11 @@ func isPrimaryVideoPath(name string) bool {
 	if name == "" || strings.HasPrefix(name, "/") {
 		return false
 	}
+	for _, segment := range strings.Split(name, "/") {
+		if segment == ".." {
+			return false
+		}
+	}
 	clean := path.Clean(name)
 	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
 		return false
