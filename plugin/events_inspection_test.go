@@ -26,6 +26,7 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	const hash = "0123456789abcdef0123456789abcdef01234567"
+	sequential, firstLast := false, false
 
 	holyArrs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer holy-token" {
@@ -52,11 +53,18 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 		case "/api/v2/torrents/info":
 			_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
 				Hash: hash, Name: "Film", SavePath: downloadRoot, ContentPath: mediaPath, Progress: 0.1,
+				SequentialDownload: sequential, FirstLastPiecePriority: firstLast,
 			}})
 		case "/api/v2/torrents/files":
 			_ = json.NewEncoder(w).Encode([]qBittorrentFile{{
 				Index: 0, Name: "Film.mkv", Size: int64(len(mediaBytes)), PieceRange: []int{0, 0},
 			}})
+		case "/api/v2/torrents/toggleSequentialDownload":
+			sequential = !sequential
+			w.WriteHeader(http.StatusOK)
+		case "/api/v2/torrents/toggleFirstLastPiecePrio":
+			firstLast = !firstLast
+			w.WriteHeader(http.StatusOK)
 		case "/api/v2/torrents/properties":
 			_ = json.NewEncoder(w).Encode(qBittorrentTorrentProperties{
 				PieceSize: 4096, TotalSize: int64(len(mediaBytes)), PiecesNum: 1,
@@ -98,6 +106,9 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	}
 	if len(record.Metadata.Tracks) != 1 || record.Metadata.Tracks[0].Language != "fra" {
 		t.Fatalf("extracted tracks = %+v", record.Metadata.Tracks)
+	}
+	if sequential || firstLast {
+		t.Fatalf("qBittorrent inspection settings were not restored: sequential=%v firstLast=%v", sequential, firstLast)
 	}
 	// A replay after a crash or duplicate delivery must not inspect or overwrite again.
 	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections); err != nil {
