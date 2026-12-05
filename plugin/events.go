@@ -131,6 +131,10 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 			if ev.Event != "download.grab" || pending.put(ev) != nil {
 				continue
 			}
+		} else if ev.Event == "download.grab" {
+			if err := pending.remove(ev.ID); err != nil {
+				log.Printf("could not clear completed pending grab event %d: %v", ev.ID, err)
+			}
 		}
 		if err := state.commit(ev.ID); err != nil {
 			log.Printf("could not persist event checkpoint %d: %v", ev.ID, err)
