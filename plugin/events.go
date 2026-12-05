@@ -145,9 +145,11 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient) error {
 	switch ev.Event {
 	case "download.grab":
-		// The next milestone resolves the download record through the HolyArrs API
-		// and associates it with the matching qBittorrent torrent.
-		log.Printf("new download event received (event id %d)", ev.ID)
+		matched, err := api.matchGrab(ctx, ev.Payload)
+		if err != nil {
+			return fmt.Errorf("resolve grabbed download: %w", err)
+		}
+		log.Printf("grab event %d resolved to HolyArrs download %d (client %d, title %q)", ev.ID, matched.ID, matched.DownloaderID, matched.Title)
 	case "download.done", "download.failed", "download.rejected", "download.vanished":
 		log.Printf("download lifecycle event received: %s (event id %d)", ev.Event, ev.ID)
 	default:
