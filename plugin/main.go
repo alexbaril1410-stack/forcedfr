@@ -91,16 +91,17 @@ func validateConfig(cfg config) error {
 
 func main() {
 	cfg := loadConfig()
-	if err := validateConfig(cfg); err != nil {
-		log.Printf("configuration incomplete: %v", err)
-	} else {
-		log.Printf("configuration loaded: %d approved download volume(s); HolyArrs API credentials injected", len(cfg.downloadDirs))
-	}
-
 	if cfg.dataDir != "" {
 		if err := os.MkdirAll(filepath.Clean(cfg.dataDir), 0o700); err != nil {
-			log.Printf("cannot prepare plugin data directory: %v", err)
+			log.Print("cannot prepare plugin data directory; persistent processing may be unavailable")
 		}
+	}
+	for _, diagnostic := range diagnoseConfiguration(cfg) {
+		status := "OK"
+		if !diagnostic.OK {
+			status = "ERREUR"
+		}
+		log.Printf("configuration [%s] %s: %s", status, diagnostic.Name, diagnostic.Message)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
