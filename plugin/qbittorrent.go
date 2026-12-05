@@ -34,6 +34,12 @@ type qBittorrentFile struct {
  PieceRange []int `json:"piece_range"`
  Availability float64 `json:"availability"`
 }
+type qBittorrentTorrentProperties struct {
+ PieceSize int64 `json:"piece_size"`
+ TotalSize int64 `json:"total_size"`
+ PiecesNum int `json:"pieces_num"`
+}
+
 type qBittorrentTorrent struct {
  Hash string `json:"hash"`
  Name string `json:"name"`
@@ -108,6 +114,25 @@ func (c *qBittorrentClient) torrentByHash(ctx context.Context, hash string) (qBi
   if strings.EqualFold(row.Hash, hash) { return row, nil }
  }
  return qBittorrentTorrent{}, fmt.Errorf("HolyArrs torrent hash was not found in qBittorrent")
+}
+
+func (c *qBittorrentClient) torrentProperties(ctx context.Context, hash string) (qBittorrentTorrentProperties, error) {
+	if err := c.ensureLogin(ctx); err != nil {
+		return qBittorrentTorrentProperties{}, err
+	}
+	values := url.Values{"hash": []string{strings.ToLower(strings.TrimSpace(hash))}}
+	body, err := c.request(ctx, http.MethodGet, "/api/v2/torrents/properties?"+values.Encode(), nil, "")
+	if err != nil {
+		return qBittorrentTorrentProperties{}, err
+	}
+	var properties qBittorrentTorrentProperties
+	if err := json.Unmarshal(body, &properties); err != nil {
+		return qBittorrentTorrentProperties{}, fmt.Errorf("decode qBittorrent torrent properties: %w", err)
+	}
+	if properties.PieceSize <= 0 || properties.TotalSize <= 0 || properties.PiecesNum <= 0 {
+		return qBittorrentTorrentProperties{}, fmt.Errorf("qBittorrent returned incomplete torrent piece geometry")
+	}
+	return properties, nil
 }
 
 func (c *qBittorrentClient) torrentFiles(ctx context.Context, hash string) ([]qBittorrentFile, error) {
