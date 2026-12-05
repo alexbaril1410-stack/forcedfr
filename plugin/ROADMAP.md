@@ -46,13 +46,15 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Lire la version de qBittorrent et retrouver un torrent par son empreinte (test simulé et CI réussis).
 - [ ] Vérifier les capacités disponibles selon la version installée et lire la version de l'API Web.
 - [x] Ajouter et valider les correspondances entre chemins qBittorrent et volumes autorisés (tests unitaires et CI réussis).
-- [ ] Lire les informations torrent et les fichiers (tailles, progression, priorités, disponibilité et plages de pièces) ainsi que l'état de chaque pièce (code et tests ajoutés, CI en cours).
+- [x] Lire les informations torrent et les fichiers (tailles, progression, priorités, disponibilité et plages de pièces) ainsi que l'état de chaque pièce (tests CI réussis).
 - [ ] Mettre en place une réconciliation tolérante aux changements d'état.
 - [ ] Ne jamais journaliser les secrets ni les cookies.
 
 ### Lot 3 — Accès partiel et stratégie de pièces
-- [x] Ajouter les commandes qBittorrent idempotentes pour activer/désactiver le téléchargement séquentiel et la priorité première/dernière pièce, avec relecture de l'état pour vérifier le résultat (ne pas les activer automatiquement avant la sauvegarde/restauration des réglages initiaux).
-- [x] Lire l'état des pièces et la plage de pièces associée à chaque fichier.
+- [x] Ajouter les commandes qBittorrent idempotentes pour activer/désactiver le téléchargement séquentiel et la priorité première/dernière pièce, avec relecture de l'état pour vérifier le résultat (tests CI réussis).
+- [x] Lire l'état des pièces et la plage de pièces associée à chaque fichier (tests CI réussis).
+- [x] Sauvegarder durablement les réglages qBittorrent initiaux avant modification et fournir leur restauration après analyse (tests CI réussis).
+- [x] Confirmer la limite de l'API : pas de commande documentée pour imposer directement une priorité arbitraire à chaque pièce ; stratégie fondée sur séquentiel, première/dernière pièce et priorité de fichier.
 - [ ] Identifier le fichier vidéo principal et ignorer les fichiers non pertinents.
 - [ ] Mesurer les plages de pièces nécessaires aux métadonnées.
 - [ ] Tester le téléchargement séquentiel et la priorité première/dernière pièce.
@@ -102,4 +104,4 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 
 ## État actuel
 
-Le socle, le client HTTP HolyArrs, la lecture des téléchargements, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. Le plugin peut identifier un téléchargement HolyArrs, demander à qBittorrent le torrent correspondant par empreinte et récupérer les métadonnées de ses fichiers. La réconciliation périodique inventorie les téléchargements actifs et réessaie les événements `download.grab` conservés dans une file persistante ; la reconstruction complète après perte d'événements reste à terminer. Une première couche de correspondance des chemins qBittorrent vers les volumes autorisés est ajoutée et validée par les tests unitaires et la CI ; elle reste à confirmer dans l'environnement réel. Les réglages séquentiel et première/dernière pièce sont pilotables, mais ne sont pas encore appliqués automatiquement ; aucun fichier partiel n'est analysé. Les tests d'intégration réels avec une instance HolyArrs et qBittorrent restent à effectuer. Aucun usage en production.
+Le socle, le client HTTP HolyArrs, la lecture des téléchargements, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. Le plugin peut identifier un téléchargement HolyArrs, demander à qBittorrent le torrent correspondant par empreinte et récupérer les métadonnées de ses fichiers. La réconciliation périodique inventorie les téléchargements actifs et réessaie les événements `download.grab` conservés dans une file persistante ; la reconstruction complète après perte d'événements reste à terminer. Une première couche de correspondance des chemins qBittorrent vers les volumes autorisés est ajoutée et validée par les tests unitaires et la CI ; elle reste à confirmer dans l'environnement réel. Les réglages séquentiel et première/dernière pièce sont pilotables et leurs valeurs initiales sont sauvegardées/restaurables ; ils ne sont pas encore appliqués automatiquement. L'API qBittorrent expose l'état des pièces et les priorités de fichiers, mais pas une commande de priorité arbitraire par pièce. Aucun fichier partiel n'est encore analysé. Les tests d'intégration réels avec une instance HolyArrs et qBittorrent restent à effectuer. Aucun usage en production.
