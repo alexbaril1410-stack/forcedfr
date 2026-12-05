@@ -20,6 +20,7 @@ type torrentOptionSnapshot struct {
 
 type torrentOptionStore struct {
  mu sync.Mutex
+ opMu sync.Mutex
  path string
  snapshots map[string]torrentOptionSnapshot
 }
