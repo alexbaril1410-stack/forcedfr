@@ -105,6 +105,10 @@ func availableFilePrefixBytes(states []int, file qBittorrentFile, pieceSize, tot
 		span -= pieceSize - lastPieceSize
 	}
 	guaranteed := span - (pieceSize - 1)
+	if file.Index == 0 {
+		// qBittorrent file index zero begins at torrent byte offset zero.
+		guaranteed = span
+	}
 	if guaranteed <= 0 {
 		return 0
 	}
