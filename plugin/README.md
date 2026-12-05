@@ -101,3 +101,10 @@ Les diagnostics ne consignent pas les mots de passe, les jetons ni les cookies. 
 Lorsque l'analyse aboutit à `REVIEW` ou `REJECT`, Forced Detect enregistre une notification à envoyer au propriétaire via les alertes HolyArrs. Le message indique le titre et les motifs de la décision. Les décisions `PASS` ne génèrent pas d'alerte.
 
 La notification est indépendante du mode `observe` ou `enforce` : même en observation, un cas nécessitant une attention est signalé, sans mettre en pause ni refuser le téléchargement. Les envois sont persistés avec l'inspection, retentés au maximum trois fois en cas d'échec, puis marqués en échec pour éviter une boucle d'envoi. HolyArrs limite les plugins à 20 notifications par heure. Le plugin doit donc être autorisé à utiliser `alerts.webhooks.send` et les alertes du propriétaire doivent accepter les messages des plugins.
+
+
+## Page de suivi dans HolyArrs
+
+Le plugin déclare une page **Forced Detect** dans le menu des plugins HolyArrs. Elle affiche l'historique local des inspections : titre, décision, motifs, pistes détectées, volume analysé, état de l'action et état de la notification. Le contenu est généré à la demande depuis le dossier persistant du plugin ; aucun serveur HTTP n'est ouvert par Forced Detect et aucune API locale supplémentaire n'est exposée.
+
+La page est en lecture seule pour cette première version. Elle est réservée au propriétaire HolyArrs. La reprise explicite d'un téléchargement après examen humain reste à développer ; l'état REVIEW ne doit jamais être repris automatiquement.
