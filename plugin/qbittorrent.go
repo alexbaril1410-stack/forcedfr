@@ -1,0 +1,96 @@
+package main
+
+import (
+ "context"
+ "encoding/json"
+ "fmt"
+ "io"
+ "net/http"
+ "net/http/cookiejar"
+ "net/url"
+ "strings"
+ "sync"
+ "time"
+)
+
+type qBittorrentClient struct {
+ baseURL string
+ username string
+ password string
+ http *http.Client
+ mu sync.Mutex
+ loggedIn bool
+ version string
+}
+
+type qBittorrentTorrent struct {
+ Hash string `json:"hash"`
+ Name string `json:"name"`
+ SavePath string `json:"save_path"`
+ ContentPath string `json:"content_path"`
+ Progress float64 `json:"progress"`
+ State string `json:"state"`
+ Size int64 `json:"size"`
+ AmountLeft int64 `json:"amount_left"`
+}
+
+func newQBittorrentClient(rawURL, username, password string) (*qBittorrentClient, error) {
+ rawURL = strings.TrimRight(strings.TrimSpace(rawURL), "/")
+ u, err := url.Parse(rawURL)
+ if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+  return nil, fmt.Errorf("invalid qBittorrent Web API address")
+ }
+ if strings.TrimSpace(username) == "" || password == "" {
+  return nil, fmt.Errorf("qBittorrent credentials are incomplete")
+ }
+ jar, err := cookiejar.New(nil)
+ if err != nil { return nil, fmt.Errorf("create qBittorrent session: %w", err) }
+ transport := http.DefaultTransport.(*http.Transport).Clone()
+ return &qBittorrentClient{
+  baseURL: rawURL, username: username, password: password,
+  http: &http.Client{Timeout: 15*time.Second, Jar: jar, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+ }, nil
+}
+
+func (c *qBittorrentClient) request(ctx context.Context, method, path string, body io.Reader, contentType string) ([]byte, error) {
+ req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, body)
+ if err != nil { return nil, fmt.Errorf("build qBittorrent request: %w", err) }
+ if contentType != "" { req.Header.Set("Content-Type", contentType) }
+ resp, err := c.http.Do(req)
+ if err != nil { return nil, fmt.Errorf("qBittorrent request failed: %w", err) }
+ defer resp.Body.Close()
+ data, err := io.ReadAll(io.LimitReader(resp.Body, (4<<20)+1))
+ if err != nil { return nil, fmt.Errorf("read qBittorrent response: %w", err) }
+ if len(data) > 4<<20 { return nil, fmt.Errorf("qBittorrent response exceeds 4 MiB") }
+ if resp.StatusCode < 200 || resp.StatusCode >= 300 { return nil, fmt.Errorf("qBittorrent returned HTTP %d", resp.StatusCode) }
+ return data, nil
+}
+
+func (c *qBittorrentClient) ensureLogin(ctx context.Context) error {
+ c.mu.Lock()
+ defer c.mu.Unlock()
+ if c.loggedIn { return nil }
+ form := url.Values{"username": []string{c.username}, "password": []string{c.password}}
+ body, err := c.request(ctx, http.MethodPost, "/api/v2/auth/login", strings.NewReader(form.Encode()), "application/x-www-form-urlencoded")
+ if err != nil { return err }
+ if strings.TrimSpace(string(body)) != "Ok." { return fmt.Errorf("qBittorrent refused the Web API sign-in") }
+ version, err := c.request(ctx, http.MethodGet, "/api/v2/app/version", nil, "")
+ if err != nil { return err }
+ c.version = strings.TrimSpace(string(version))
+ if c.version == "" { return fmt.Errorf("qBittorrent returned an empty version") }
+ c.loggedIn = true
+ return nil
+}
+
+func (c *qBittorrentClient) torrentByHash(ctx context.Context, hash string) (qBittorrentTorrent, error) {
+ if err := c.ensureLogin(ctx); err != nil { return qBittorrentTorrent{}, err }
+ values := url.Values{"hashes": []string{strings.ToLower(strings.TrimSpace(hash))}}
+ body, err := c.request(ctx, http.MethodGet, "/api/v2/torrents/info?"+values.Encode(), nil, "")
+ if err != nil { return qBittorrentTorrent{}, err }
+ var rows []qBittorrentTorrent
+ if err := json.Unmarshal(body, &rows); err != nil { return qBittorrentTorrent{}, fmt.Errorf("decode qBittorrent torrent list: %w", err) }
+ for _, row := range rows {
+  if strings.EqualFold(row.Hash, hash) { return row, nil }
+ }
+ return qBittorrentTorrent{}, fmt.Errorf("HolyArrs torrent hash was not found in qBittorrent")
+}
