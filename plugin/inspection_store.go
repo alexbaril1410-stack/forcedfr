@@ -24,6 +24,7 @@ type inspectionRecord struct {
 	Metadata mediaMetadata `json:"metadata,omitempty"`
 	Decision decisionStatus `json:"decision,omitempty"`
 	DecisionReasons []string `json:"decision_reasons,omitempty"`
+	ActionState string `json:"action_state,omitempty"`
 	DecidedAt time.Time `json:"decided_at,omitempty"`
 	CapturedAt time.Time `json:"captured_at"`
 }
