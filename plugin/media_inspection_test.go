@@ -1,0 +1,40 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestInspectMatroskaFileParsesOnlyVerifiedPrefix(t *testing.T) {
+	root := t.TempDir()
+	track := ebmlElementBytes(0xAE,
+		ebmlElementBytes(0x83, []byte{2}),
+		ebmlElementBytes(0x86, []byte("A_AAC")),
+	)
+	tracks := ebmlElementBytes(0x1654AE6B, track)
+	segment := append([]byte{0x18, 0x53, 0x80, 0x67, 0xFF}, tracks...)
+	data := append(ebmlElementBytes(0x1A45DFA3), segment...)
+	if err := os.WriteFile(filepath.Join(root, "film.mkv"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := qBittorrentFile{Index: 0, Name: "film.mkv", Size: int64(len(data)), PieceRange: []int{0, 0}}
+	properties := qBittorrentTorrentProperties{PieceSize: 4096, TotalSize: 4096, PiecesNum: 1}
+	metadata, readBytes, err := inspectMatroskaFile(root, file.Name, []int{2}, file, properties, maxPartialReadBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if readBytes != int64(len(data)) || len(metadata.Tracks) != 1 || metadata.Tracks[0].CodecID != "A_AAC" {
+		t.Fatalf("readBytes=%d metadata=%+v", readBytes, metadata)
+	}
+}
+
+func TestInspectMatroskaFileWaitsUntilPiecesAreDownloaded(t *testing.T) {
+	root := t.TempDir()
+	file := qBittorrentFile{Index: 0, Name: "film.mkv", Size: 4096, PieceRange: []int{0, 0}}
+	properties := qBittorrentTorrentProperties{PieceSize: 4096, TotalSize: 4096, PiecesNum: 1}
+	_, readBytes, err := inspectMatroskaFile(root, file.Name, []int{1}, file, properties, maxPartialReadBytes)
+	if err == nil || readBytes != 0 {
+		t.Fatalf("readBytes=%d error=%v, want wait without reading", readBytes, err)
+	}
+}
