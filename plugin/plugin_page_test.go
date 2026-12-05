@@ -14,7 +14,6 @@ func TestRenderInspectionPageEscapesContentAndSummarizesDecisions(t *testing.T) 
 			FileName: "folder/movie.mkv", Decision: decisionReview,
 			DecisionReasons: []string{"Indicateur forcé inconnu <img>"},
 			ActionState: "paused_for_review", NotificationState: "sent",
-			Metadata: mediaMetadata{Tracks: []mediaTrack{{}, {}}},
 			ReadBytes: 12345, CapturedAt: time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC),
 			History: []inspectionHistoryEntry{{}},
 		},
