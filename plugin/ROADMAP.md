@@ -80,12 +80,15 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Restaurer les réglages qBittorrent même après une interruption ou une session Web API expirée (tests CI réussis).
 
 ### Lot 5 — Moteur de décision
-- [ ] Définir les règles configurables d'attendus audio et sous-titres.
-- [ ] Implémenter PASS, REJECT et REVIEW.
-- [ ] PASS : restaurer les priorités et laisser HolyArrs terminer le téléchargement normalement.
-- [ ] REJECT : utiliser l'API HolyArrs de refus/recherche suivante avec les paramètres vérifiés.
-- [ ] REVIEW : conserver le téléchargement en attente et expliquer les raisons.
-- [ ] Rendre les décisions idempotentes pour éviter les doubles actions.
+- [x] Définir les règles configurables d'attendus audio et sous-titres via les réglages de langues obligatoires (codes ISO 639-1/639-2 usuels, séparés par des virgules).
+- [x] Implémenter le moteur déterministe PASS, REJECT et REVIEW avec explications persistées.
+- [x] Normaliser les langues (fra/fr, eng/en, fr-FR/fr, etc.) avant comparaison.
+- [x] REJECT uniquement lorsqu'une exigence configurée est explicitement absente ; toute langue ou propriété incertaine fait passer la décision en REVIEW.
+- [x] Ajouter l'action HolyArrs de refus avec suppression du téléchargement et demande de recherche suivante ; vérifier l'état actif avant de rejouer une action après interruption.
+- [x] Persister l'état de l'action et éviter les doubles appels après succès enregistré (tests simulés).
+- [x] PASS : les réglages qBittorrent sont restaurés et HolyArrs poursuit son flux normal sans action destructive.
+- [ ] REVIEW : mettre réellement le téléchargement en attente et fournir une interface/notification de validation humaine.
+- [ ] Ajouter des tests d'intégration de bout en bout pour les trois décisions et leurs reprises après panne.
 
 ### Lot 6 — Évaluation du besoin de sous-titres forcés
 - [ ] Récupérer les métadonnées utiles du média depuis HolyArrs.
@@ -112,4 +115,4 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 
 ## État actuel
 
-Le socle, le client HTTP HolyArrs, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. À la réception d'un grab, le plugin retrouve le torrent, sélectionne un fichier vidéo non ambigu, active temporairement le mode séquentiel et la priorité première/dernière pièce, puis attend que des octets contigus soient réellement disponibles. Il lit uniquement les plages vérifiées dans les volumes autorisés et analyse les conteneurs Matroska/EBML ou MP4, y compris un `moov` placé en fin de fichier. Les métadonnées extraites sont persistées dans `inspections.json`. Les réglages qBittorrent initiaux sont sauvegardés dans `torrent-options.json` et restaurés après inspection, après interruption, au redémarrage ou à l'arrêt ; la session Web API est renouvelée en cas de réponse 401/403. Les événements incomplets restent dans la file persistante et sont réessayés. Les cas sans fichier vidéo clair ou avec métadonnées non prises en charge sont enregistrés en `review_required`. La CI valide `go vet`, `go test -race` et les builds Linux amd64, arm64 et arm/v7. Le moteur PASS/REJECT/REVIEW, l'appel à l'API HolyArrs pour refuser une release, l'évaluation du besoin de sous-titres forcés et les essais sur des instances réelles restent à faire. Aucun usage en production.
+Le socle, le client HTTP HolyArrs, la corrélation prudente des événements `download.grab` et le client qBittorrent sont implémentés. À la réception d'un grab, le plugin retrouve le torrent, sélectionne un fichier vidéo non ambigu, active temporairement le mode séquentiel et la priorité première/dernière pièce, puis attend que des octets contigus soient réellement disponibles. Il lit uniquement les plages vérifiées dans les volumes autorisés et analyse les conteneurs Matroska/EBML ou MP4, y compris un `moov` placé en fin de fichier. Les métadonnées extraites sont persistées dans `inspections.json`. Les réglages qBittorrent initiaux sont sauvegardés dans `torrent-options.json` et restaurés après inspection, après interruption, au redémarrage ou à l'arrêt ; la session Web API est renouvelée en cas de réponse 401/403. Les événements incomplets restent dans la file persistante et sont réessayés. Les cas sans fichier vidéo clair ou avec métadonnées non prises en charge sont enregistrés en `review_required`. La CI valide `go vet`, `go test -race` et les builds Linux amd64, arm64 et arm/v7. Le moteur déterministe PASS/REJECT/REVIEW est maintenant branché aux métadonnées et aux critères configurés. PASS laisse HolyArrs poursuivre normalement après restauration des réglages qBittorrent ; REJECT demande à HolyArrs de refuser la release et de rechercher un remplacement ; REVIEW est enregistré et expliqué, mais ne met pas encore physiquement le torrent en pause et n'offre pas encore d'interface de validation. L'évaluation contextuelle du besoin de sous-titres forcés, l'IA facultative, la validation humaine de REVIEW et les essais sur des instances réelles restent à faire. Aucun usage en production.
