@@ -78,8 +78,11 @@ func parseMatroskaMetadata(data []byte) (mediaMetadata, error) {
 	if header.id != ebmlIDHeader {
 		return mediaMetadata{}, errUnsupportedContainer
 	}
-	if header.unknownSize || header.end > len(data) {
+	if header.unknownSize {
 		return mediaMetadata{}, errMalformedEBML
+	}
+	if header.end > len(data) {
+		return mediaMetadata{}, errMetadataIncomplete
 	}
 	segment, err := readEBMLElement(data, header.end)
 	if err != nil {
@@ -319,8 +322,9 @@ func readEBMLElement(data []byte, offset int) (ebmlElement, error) {
 	if unknown {
 		return ebmlElement{id: id, payload: payload, end: len(data), unknownSize: true}, nil
 	}
-	if value > uint64(len(data)-payload) {
-		return ebmlElement{}, errMetadataIncomplete
+	maxInt := uint64(^uint(0) >> 1)
+	if value > maxInt-uint64(payload) {
+		return ebmlElement{}, errMalformedEBML
 	}
 	return ebmlElement{id: id, size: value, payload: payload, end: payload + int(value)}, nil
 }
