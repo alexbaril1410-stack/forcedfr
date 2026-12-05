@@ -197,6 +197,11 @@ func main() {
 				continue
 			}
 			log.Printf("HolyArrs reconciliation: %d active torrent download(s)", active)
+			if resumedRows, rowsErr := api.downloads(reconcileCtx); rowsErr != nil {
+				log.Printf("could not verify manually resumed REVIEW downloads: %v", rowsErr)
+			} else if count := recordManuallyResumedReviews(inspections, resumedRows); count > 0 {
+				log.Printf("recorded %d manually resumed REVIEW download(s)", count)
+			}
 			pendingEventIDs := make(map[int64]bool)
 			for _, ev := range pending.list() {
 				pendingEventIDs[ev.ID] = true
