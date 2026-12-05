@@ -70,6 +70,53 @@ func selectMainVideoFile(files []qBittorrentFile) (qBittorrentFile, error) {
 	return largest, nil
 }
 
+// availableFilePrefixBytes returns a conservative upper bound for a contiguous
+// readable prefix. The first file piece may begin before the file's first byte,
+// so all but at most pieceSize-1 bytes of the downloaded piece span are trusted.
+// A short final torrent piece is accounted for using totalSize.
+func availableFilePrefixBytes(states []int, file qBittorrentFile, pieceSize, totalSize, maxBytes int64) int64 {
+	if len(file.PieceRange) != 2 || pieceSize <= 0 || totalSize <= 0 || maxBytes <= 0 || file.Size <= 0 {
+		return 0
+	}
+	start, end := file.PieceRange[0], file.PieceRange[1]
+	if start < 0 || end < start || end >= len(states) {
+		return 0
+	}
+	expectedPieces := int((totalSize + pieceSize - 1) / pieceSize)
+	if expectedPieces != len(states) {
+		return 0
+	}
+	contiguous := 0
+	for i := start; i <= end; i++ {
+		if states[i] != 2 {
+			break
+		}
+		contiguous++
+	}
+	if contiguous == 0 {
+		return 0
+	}
+	span := int64(contiguous) * pieceSize
+	if start+contiguous-1 == len(states)-1 {
+		lastPieceSize := totalSize - int64(len(states)-1)*pieceSize
+		if lastPieceSize <= 0 || lastPieceSize > pieceSize {
+			return 0
+		}
+		span -= pieceSize - lastPieceSize
+	}
+	guaranteed := span - (pieceSize - 1)
+	if guaranteed <= 0 {
+		return 0
+	}
+	if guaranteed > file.Size {
+		guaranteed = file.Size
+	}
+	if guaranteed > maxBytes {
+		guaranteed = maxBytes
+	}
+	return guaranteed
+}
+
 func isPrimaryVideoPath(name string) bool {
 	name = strings.TrimSpace(strings.ReplaceAll(name, "\\", "/"))
 	if name == "" || strings.HasPrefix(name, "/") {
