@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,6 +11,8 @@ import (
 )
 
 const maxPartialReadBytes int64 = 32 << 20
+
+var errMediaFileNotReady = errors.New("media file bytes are not ready")
 
 func readVerifiedFilePrefix(approvedRoot, relativeName string, verifiedBytes int64) ([]byte, error) {
 	return readVerifiedFileRange(approvedRoot, relativeName, 0, verifiedBytes)
@@ -22,6 +25,9 @@ func readVerifiedFileSuffix(approvedRoot, relativeName string, verifiedBytes int
 	}
 	file, err := os.Open(target)
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("%w: open downloaded file: %v", errMediaFileNotReady, err)
+		}
 		return nil, fmt.Errorf("open downloaded file: %w", err)
 	}
 	defer file.Close()
@@ -29,8 +35,11 @@ func readVerifiedFileSuffix(approvedRoot, relativeName string, verifiedBytes int
 	if err != nil {
 		return nil, fmt.Errorf("inspect downloaded file: %w", err)
 	}
-	if !info.Mode().IsRegular() || verifiedBytes <= 0 || verifiedBytes > maxPartialReadBytes || info.Size() < verifiedBytes {
-		return nil, fmt.Errorf("downloaded file is not regular or is shorter than the verified suffix")
+	if !info.Mode().IsRegular() || verifiedBytes <= 0 || verifiedBytes > maxPartialReadBytes {
+		return nil, fmt.Errorf("downloaded path is not a regular file or suffix length is invalid")
+	}
+	if info.Size() < verifiedBytes {
+		return nil, fmt.Errorf("%w: file is shorter than the verified suffix", errMediaFileNotReady)
 	}
 	return readFileRange(file, info.Size()-verifiedBytes, verifiedBytes)
 }
@@ -52,8 +61,11 @@ func readVerifiedFileRange(approvedRoot, relativeName string, offset, length int
 	if err != nil {
 		return nil, fmt.Errorf("inspect downloaded file: %w", err)
 	}
-	if !info.Mode().IsRegular() || offset > info.Size() || length > info.Size()-offset {
-		return nil, fmt.Errorf("downloaded file does not contain the verified byte range")
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("downloaded path is not a regular file")
+	}
+	if offset > info.Size() || length > info.Size()-offset {
+		return nil, fmt.Errorf("%w: file does not contain the verified byte range", errMediaFileNotReady)
 	}
 	return readFileRange(file, offset, length)
 }
@@ -61,7 +73,7 @@ func readVerifiedFileRange(approvedRoot, relativeName string, offset, length int
 func readFileRange(file *os.File, offset, length int64) ([]byte, error) {
 	data := make([]byte, int(length))
 	if _, err := io.ReadFull(io.NewSectionReader(file, offset, length), data); err != nil {
-		return nil, fmt.Errorf("read verified file range: %w", err)
+		return nil, fmt.Errorf("%w: read verified file range: %v", errMediaFileNotReady, err)
 	}
 	return data, nil
 }
@@ -89,11 +101,17 @@ func resolveApprovedFile(approvedRoot, relativeName string) (string, error) {
 	}
 	resolvedRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("%w: resolve approved download root: %v", errMediaFileNotReady, err)
+		}
 		return "", fmt.Errorf("resolve approved download root: %w", err)
 	}
 	target := filepath.Join(resolvedRoot, filepath.FromSlash(clean))
 	resolvedTarget, err := filepath.EvalSymlinks(target)
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("%w: resolve downloaded file: %v", errMediaFileNotReady, err)
+		}
 		return "", fmt.Errorf("resolve downloaded file: %w", err)
 	}
 	rel, err := filepath.Rel(resolvedRoot, resolvedTarget)
