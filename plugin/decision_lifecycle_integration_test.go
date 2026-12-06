@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -323,5 +325,79 @@ func TestGrabRecoveryAppliesPersistedMetadataReadyDecisionAfterRestart(t *testin
 	}
 	if removeCalls != 1 {
 		t.Fatalf("HolyArrs remove calls after replay = %d, want still 1", removeCalls)
+	}
+}
+
+
+func TestRejectActionRecoveryWhenLocalCheckpointWriteFailsAfterRemoteSuccess(t *testing.T) {
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "enforce")
+
+	active := true
+	removeCalls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/downloads/view":
+			state := "downloading"
+			if !active {
+				state = "removed"
+			}
+			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{
+				Downloads: []holyArrsDownload{{ID: 42, Active: active, State: state}},
+			})
+		case "/api/v1/downloads/42/remove":
+			removeCalls++
+			active = false // Remote success precedes the failed local checkpoint.
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	api, err := newHolyArrsClient(server.URL, "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dataDir := t.TempDir()
+	store := newInspectionStore(dataDir)
+	record := inspectionRecord{
+		EventID: 88, DownloadID: 42, Hash: "reject-local-checkpoint-failure",
+		Status: "metadata_ready", Decision: decisionReject, ActionState: "pending",
+	}
+	if err := store.put(record); err != nil {
+		t.Fatal(err)
+	}
+
+	blockedPath := filepath.Join(dataDir, "not-a-directory")
+	if err := os.WriteFile(blockedPath, []byte("block directory creation"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store.dataDir = blockedPath
+	if err := applyPendingDecisionAction(context.Background(), api, store, record); err == nil {
+		t.Fatal("expected local action checkpoint persistence to fail")
+	}
+	if removeCalls != 1 {
+		t.Fatalf("remote remove calls = %d, want 1", removeCalls)
+	}
+
+	// Restore storage and reload the still-pending record as after a restart.
+	store.dataDir = dataDir
+	reloaded := newInspectionStore(dataDir)
+	if err := reloaded.load(); err != nil {
+		t.Fatal(err)
+	}
+	persisted, ok := reloaded.get(record.Hash)
+	if !ok || persisted.ActionState != "pending" {
+		t.Fatalf("reloaded action = %+v, exists=%v; want pending", persisted, ok)
+	}
+	if err := applyPendingDecisionAction(context.Background(), api, reloaded, persisted); err != nil {
+		t.Fatalf("retry after remote success: %v", err)
+	}
+	persisted, ok = reloaded.get(record.Hash)
+	if !ok || persisted.ActionState != "applied" {
+		t.Fatalf("recovered action = %+v, exists=%v; want applied", persisted, ok)
+	}
+	if removeCalls != 1 {
+		t.Fatalf("remote remove calls after recovery = %d, want exactly 1", removeCalls)
 	}
 }
