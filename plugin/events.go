@@ -28,9 +28,11 @@ type missedPayload struct {
 }
 
 type eventState struct {
-	mu      sync.Mutex
-	dataDir string
-	lastID  int64
+	mu                sync.Mutex
+	dataDir           string
+	lastID            int64
+	reconcileRequired bool
+	reconcileAfter    int64
 }
 
 func newEventState(dataDir string) *eventState {
@@ -49,13 +51,17 @@ func (s *eventState) load() error {
 		return err
 	}
 	var saved struct {
-		LastID int64 `json:"last_id"`
+		LastID            int64 `json:"last_id"`
+		ReconcileRequired bool  `json:"reconcile_required,omitempty"`
+		ReconcileAfter    int64 `json:"reconcile_after,omitempty"`
 	}
 	if err := json.Unmarshal(raw, &saved); err != nil {
 		return fmt.Errorf("decode event checkpoint: %w", err)
 	}
 	s.mu.Lock()
 	s.lastID = saved.LastID
+	s.reconcileRequired = saved.ReconcileRequired
+	s.reconcileAfter = saved.ReconcileAfter
 	s.mu.Unlock()
 	return nil
 }
@@ -66,18 +72,15 @@ func (s *eventState) last() int64 {
 	return s.lastID
 }
 
-func (s *eventState) commit(id int64) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if id <= s.lastID {
-		return nil
-	}
+func (s *eventState) saveLocked() error {
 	if s.dataDir == "" {
 		return errors.New("plugin data directory is not configured")
 	}
 	body, err := json.Marshal(struct {
-		LastID int64 `json:"last_id"`
-	}{LastID: id})
+		LastID            int64 `json:"last_id"`
+		ReconcileRequired bool  `json:"reconcile_required,omitempty"`
+		ReconcileAfter    int64 `json:"reconcile_after,omitempty"`
+	}{LastID: s.lastID, ReconcileRequired: s.reconcileRequired, ReconcileAfter: s.reconcileAfter})
 	if err != nil {
 		return err
 	}
@@ -90,7 +93,55 @@ func (s *eventState) commit(id int64) error {
 		_ = os.Remove(tmp)
 		return err
 	}
+	return nil
+}
+
+func (s *eventState) commit(id int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id <= s.lastID {
+		return nil
+	}
+	previous := s.lastID
 	s.lastID = id
+	if err := s.saveLocked(); err != nil {
+		s.lastID = previous
+		return err
+	}
+	return nil
+}
+
+func (s *eventState) markMissed(after int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previousRequired, previousAfter := s.reconcileRequired, s.reconcileAfter
+	s.reconcileRequired = true
+	if after > s.reconcileAfter {
+		s.reconcileAfter = after
+	}
+	if err := s.saveLocked(); err != nil {
+		s.reconcileRequired, s.reconcileAfter = previousRequired, previousAfter
+		return err
+	}
+	return nil
+}
+
+func (s *eventState) reconciliationRequired() (bool, int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reconcileRequired, s.reconcileAfter
+}
+
+func (s *eventState) clearMissed() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previousRequired, previousAfter := s.reconcileRequired, s.reconcileAfter
+	s.reconcileRequired = false
+	s.reconcileAfter = 0
+	if err := s.saveLocked(); err != nil {
+		s.reconcileRequired, s.reconcileAfter = previousRequired, previousAfter
+		return err
+	}
 	return nil
 }
 
@@ -112,10 +163,14 @@ func readPluginEvents(ctx context.Context, input io.Reader, state *eventState, a
 		}
 		if ev.Event == "missed" {
 			var p missedPayload
-			if err := json.Unmarshal(ev.Payload, &p); err == nil {
-				log.Printf("HolyArrs reports missed events after id %d; the periodic download inventory must run", p.After)
+			if err := json.Unmarshal(ev.Payload, &p); err != nil {
+				log.Printf("HolyArrs missed-event marker is invalid; scheduling a full active-download reconciliation")
+				p.After = state.last()
+			}
+			if err := state.markMissed(p.After); err != nil {
+				log.Printf("could not persist the required missed-event reconciliation: %v", err)
 			} else {
-				log.Printf("HolyArrs reports missed events; a full reconciliation is required")
+				log.Printf("HolyArrs reports more than 1000 missed events after id %d; full download reconciliation scheduled", p.After)
 			}
 			continue
 		}
