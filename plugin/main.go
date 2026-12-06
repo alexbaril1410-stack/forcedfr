@@ -197,6 +197,9 @@ func main() {
 				continue
 			}
 			log.Printf("HolyArrs reconciliation: %d active torrent download(s)", active)
+			if err := reconcileMissingTorrentSnapshots(reconcileCtx, qbit, optionStore); err != nil {
+				log.Printf("qBittorrent snapshot reconciliation will be retried: %v", err)
+			}
 			if resumedRows, rowsErr := api.downloads(reconcileCtx); rowsErr != nil {
 				log.Printf("could not verify manually resumed REVIEW downloads: %v", rowsErr)
 			} else if count := recordManuallyResumedReviews(inspections, resumedRows); count > 0 {
