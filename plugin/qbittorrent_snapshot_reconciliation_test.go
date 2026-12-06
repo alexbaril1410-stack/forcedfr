@@ -79,3 +79,19 @@ func TestReconcileMissingTorrentSnapshotsKeepsSnapshotOnAPIError(t *testing.T) {
 		t.Fatalf("snapshot removed after transient API error: %+v", rows)
 	}
 }
+
+
+func TestReconcileMissingTorrentSnapshotsKeepsSnapshotWhenContextIsCancelled(t *testing.T) {
+	client := newSnapshotReconciliationClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{})
+	})
+	store := newSnapshotReconciliationStore(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := reconcileMissingTorrentSnapshots(ctx, client, store); err == nil {
+		t.Fatal("expected cancelled reconciliation context")
+	}
+	if rows := store.list(); len(rows) != 1 {
+		t.Fatalf("snapshot removed after cancelled reconciliation: %+v", rows)
+	}
+}
