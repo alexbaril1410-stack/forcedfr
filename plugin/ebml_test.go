@@ -124,3 +124,22 @@ func TestParseMatroskaMetadataAcceptsKnownSegmentLargerThanAvailablePrefix(t *te
 		t.Fatalf("metadata = %+v", got)
 	}
 }
+
+
+func TestParseMatroskaMetadataDoesNotAcceptUnknownSizedTrackEntry(t *testing.T) {
+	unknownSizedTrack := append([]byte{0xAE, 0xFF}, ebmlElementBytes(0x83, []byte{2})...)
+	tracks := ebmlElementBytes(0x1654AE6B, unknownSizedTrack)
+	segment := append([]byte{0x18, 0x53, 0x80, 0x67, 0xFF}, tracks...)
+	data := append(ebmlElementBytes(0x1A45DFA3), segment...)
+	_, err := parseMatroskaMetadata(data)
+	if !errors.Is(err, errMetadataIncomplete) {
+		t.Fatalf("error = %v, want errMetadataIncomplete", err)
+	}
+}
+
+func TestReadEBMLElementRejectsInvalidVINTMarker(t *testing.T) {
+	_, err := readEBMLElement([]byte{0x00, 0x80}, 0)
+	if !errors.Is(err, errMetadataIncomplete) {
+		t.Fatalf("error = %v, want errMetadataIncomplete", err)
+	}
+}
