@@ -167,3 +167,85 @@ func TestRejectDownloadRetryAfterRemoteSuccessIsIdempotent(t *testing.T) {
 		t.Fatalf("remote remove calls = %d, want exactly 1 after retry", removeCalls)
 	}
 }
+
+
+func TestReviewPauseLostResponseDoesNotClaimManualResumeOwnership(t *testing.T) {
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "enforce")
+
+	paused := false
+	pauseCalls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/downloads/view":
+			state := "downloading"
+			if paused {
+				state = "paused"
+			}
+			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{
+				Downloads: []holyArrsDownload{{ID: 42, Active: true, State: state}},
+			})
+		case "/api/v1/downloads/42/pause":
+			pauseCalls++
+			paused = true // HolyArrs applies the pause, but the response is lost.
+			hijacker, ok := w.(http.Hijacker)
+			if !ok {
+				t.Error("test server does not support connection hijacking")
+				return
+			}
+			conn, _, err := hijacker.Hijack()
+			if err != nil {
+				t.Errorf("hijack response connection: %v", err)
+				return
+			}
+			_ = conn.Close()
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	api, err := newHolyArrsClient(server.URL, "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := newInspectionStore(t.TempDir())
+	record := inspectionRecord{
+		EventID: 1, DownloadID: 42, Hash: "review-pause-ambiguous",
+		Status: "review_required", Decision: decisionReview,
+		ActionState: "review_pause_pending",
+	}
+	if err := store.put(record); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := applyPendingDecisionAction(context.Background(), api, store, record); err == nil {
+		t.Fatal("expected the lost pause response to be reported as an error")
+	}
+	if saved, ok := store.get(record.Hash); !ok || saved.ActionState != "review_pause_pending" {
+		t.Fatalf("after ambiguous response, saved action = %+v, exists=%v; want pending", saved, ok)
+	}
+
+	// Retry observes the remote paused state. Since ownership cannot be proven,
+	// the plugin must not advertise this as a pause it can manually resume.
+	reloaded := newInspectionStore(store.dataDir)
+	if err := reloaded.load(); err != nil {
+		t.Fatal(err)
+	}
+	saved, ok := reloaded.get(record.Hash)
+	if !ok {
+		t.Fatal("review record disappeared after reload")
+	}
+	if err := applyPendingDecisionAction(context.Background(), api, reloaded, saved); err != nil {
+		t.Fatal(err)
+	}
+	saved, ok = reloaded.get(record.Hash)
+	if !ok {
+		t.Fatal("review record disappeared after retry")
+	}
+	if saved.ActionState != "already_paused" {
+		t.Fatalf("action state = %q, want already_paused", saved.ActionState)
+	}
+	if pauseCalls != 1 {
+		t.Fatalf("pause endpoint calls = %d, want exactly 1", pauseCalls)
+	}
+}
