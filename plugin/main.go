@@ -205,17 +205,8 @@ func main() {
 			pendingEventIDs := make(map[int64]bool)
 			for _, ev := range pending.list() {
 				pendingEventIDs[ev.ID] = true
-				eventCtx, eventCancel := context.WithTimeout(ctx, 45*time.Second)
-				err := handlePluginEvent(eventCtx, ev, api, qbit, cfg.pathResolver, inspections, optionStore)
-				eventCancel()
-				if err != nil {
-					log.Printf("pending grab event %d still waiting: %v", ev.ID, err)
-					continue
-				}
-				if err := pending.remove(ev.ID); err != nil {
-					log.Printf("could not clear pending grab event %d: %v", ev.ID, err)
-				}
 			}
+			processPendingGrabEvents(ctx, pending, api, qbit, cfg.pathResolver, inspections, optionStore)
 			for _, record := range inspections.list() {
 				if pendingEventIDs[record.EventID] {
 					continue
