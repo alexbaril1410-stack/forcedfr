@@ -73,7 +73,7 @@ func TestMissedEventReaderSchedulesDurableReconciliation(t *testing.T) {
  dir := t.TempDir()
  state := newEventState(dir)
  if err := state.load(); err != nil { t.Fatal(err) }
- input := strings.NewReader(`{"event":"missed","payload":{"after":987}}`+"\\n")
+ input := strings.NewReader(`{"event":"missed","payload":{"after":987}}`+"\n")
  readPluginEvents(context.Background(), input, state, nil, nil, newPendingGrabStore(dir), nil, newInspectionStore(dir), newTorrentOptionStore(dir))
  required, after := state.reconciliationRequired()
  if !required || after != 987 { t.Fatalf("missed marker required=%v after=%d", required, after) }
