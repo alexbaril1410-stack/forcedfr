@@ -186,14 +186,15 @@ func main() {
 			log.Print("stopping")
 			return
 		case <-ticker.C:
-			reconcileCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-			if err := reconcileMissingTorrentSnapshots(reconcileCtx, qbit, optionStore); err != nil {
+			qbitReconcileCtx, qbitCancel := context.WithTimeout(ctx, 5*time.Second)
+			if err := reconcileMissingTorrentSnapshots(qbitReconcileCtx, qbit, optionStore); err != nil {
 				log.Printf("qBittorrent snapshot reconciliation will be retried: %v", err)
 			}
+			qbitCancel()
 			if api == nil {
-				cancel()
 				continue
 			}
+			reconcileCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 			active, err := api.reconcile(reconcileCtx)
 			if err != nil {
 				cancel()
