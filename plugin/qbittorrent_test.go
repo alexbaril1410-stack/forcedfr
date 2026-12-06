@@ -338,3 +338,74 @@ func TestQBittorrentRestoreKeepsSnapshotAfterPartialNetworkFailure(t *testing.T)
  if sequential || firstLast { t.Fatalf("settings were not fully restored: %v %v", sequential, firstLast) }
  if _, ok := store.get(hash); ok { t.Fatal("snapshot should be cleared only after full restoration") }
 }
+
+
+func TestQBittorrentAmbiguousToggleResponseRestoresOriginalStateWithoutDoubleToggle(t *testing.T) {
+ const hash = "0123456789abcdef0123456789abcdef01234567"
+ sequential, firstLast := false, false
+ toggleRequests, appliedToggles := 0, 0
+ dropFirstToggleResponse := true
+ srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  switch r.URL.Path {
+  case "/api/v2/auth/login":
+   http.SetCookie(w, &http.Cookie{Name:"SID", Value:"session", Path:"/"})
+   _, _ = w.Write([]byte("Ok."))
+  case "/api/v2/app/version":
+   _, _ = w.Write([]byte("v5.2.0"))
+  case "/api/v2/torrents/info":
+   _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
+    Hash:hash, SequentialDownload:sequential, FirstLastPiecePriority:firstLast,
+   }})
+  case "/api/v2/torrents/toggleFirstLastPiecePrio":
+   toggleRequests++
+   firstLast = !firstLast
+   appliedToggles++
+   if dropFirstToggleResponse {
+    dropFirstToggleResponse = false
+    hijacker, ok := w.(http.Hijacker)
+    if !ok { t.Error("test server does not support connection hijacking"); return }
+    conn, _, err := hijacker.Hijack()
+    if err != nil { t.Errorf("hijack response: %v", err); return }
+    _ = conn.Close()
+    return
+   }
+   w.WriteHeader(http.StatusOK)
+  default:
+   http.NotFound(w, r)
+  }
+ }))
+ defer srv.Close()
+
+ client, err := newQBittorrentClient(srv.URL, "user", "pass")
+ if err != nil { t.Fatal(err) }
+ store := newTorrentOptionStore(t.TempDir())
+
+ // The toggle reaches qBittorrent, but the response is lost. The snapshot
+ // must survive and the failed preparation must not blindly retry the toggle.
+ if err := client.preparePartialInspection(context.Background(), hash, store); err == nil {
+  t.Fatal("expected the lost toggle response to be reported as an error")
+ }
+ if !firstLast { t.Fatal("simulated qBittorrent toggle was not applied") }
+ if toggleRequests != 1 || appliedToggles != 1 {
+  t.Fatalf("preparation blindly retried ambiguous toggle: requests=%d applied=%d", toggleRequests, appliedToggles)
+ }
+ snapshot, ok := store.get(hash)
+ if !ok || snapshot.FirstLastPiecePriority {
+  t.Fatalf("original settings snapshot was not retained: %+v present=%v", snapshot, ok)
+ }
+
+ // Recovery reads the actual remote state, notices the toggle already took
+ // effect, restores the user's original setting and only then clears snapshot.
+ if err := client.restorePartialInspection(context.Background(), hash, store); err != nil {
+  t.Fatal(err)
+ }
+ if sequential || firstLast {
+  t.Fatalf("original qBittorrent settings were not restored: sequential=%v firstLast=%v", sequential, firstLast)
+ }
+ if toggleRequests != 2 || appliedToggles != 2 {
+  t.Fatalf("unexpected toggle count after restoration: requests=%d applied=%d", toggleRequests, appliedToggles)
+ }
+ if _, ok := store.get(hash); ok {
+  t.Fatal("snapshot must be removed after successful restoration")
+ }
+}
