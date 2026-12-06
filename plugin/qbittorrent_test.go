@@ -253,31 +253,41 @@ func TestQBittorrentRestoreDiscardsSnapshotOnlyWhenTorrentIsDefinitelyGone(t *te
 }
 
 
-func TestQBittorrentStateChangeReauthRetriesExpiredSessionOnlyOnce(t *testing.T) {
+func TestQBittorrentStateChangeDoesNotReplayToggleAfterExpiredSession(t *testing.T) {
  const hash = "0123456789abcdef0123456789abcdef01234567"
  loginCount, toggleRequests, appliedToggles := 0, 0, 0
  firstLast := false
+ var mu sync.Mutex
  server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
   switch r.URL.Path {
   case "/api/v2/auth/login":
+   mu.Lock()
    loginCount++
    session := "expired"
    if loginCount > 1 { session = "fresh" }
+   mu.Unlock()
    http.SetCookie(w, &http.Cookie{Name:"SID", Value:session, Path:"/"})
    _, _ = w.Write([]byte("Ok."))
   case "/api/v2/app/version":
    _, _ = w.Write([]byte("v5.2.0"))
   case "/api/v2/torrents/info":
-   _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash:hash, FirstLastPiecePriority:firstLast}})
+   mu.Lock()
+   state := firstLast
+   mu.Unlock()
+   _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash:hash, FirstLastPiecePriority:state}})
   case "/api/v2/torrents/toggleFirstLastPiecePrio":
-   toggleRequests++
    cookie, err := r.Cookie("SID")
+   mu.Lock()
+   toggleRequests++
+   if err == nil && cookie.Value == "fresh" {
+    firstLast = !firstLast
+    appliedToggles++
+   }
+   mu.Unlock()
    if err != nil || cookie.Value != "fresh" {
     http.Error(w, "expired session", http.StatusForbidden)
     return
    }
-   firstLast = !firstLast
-   appliedToggles++
    w.WriteHeader(http.StatusOK)
   default:
    http.NotFound(w, r)
@@ -286,9 +296,26 @@ func TestQBittorrentStateChangeReauthRetriesExpiredSessionOnlyOnce(t *testing.T)
  defer server.Close()
  client, err := newQBittorrentClient(server.URL, "user", "pass")
  if err != nil { t.Fatal(err) }
+
+ // The first toggle receives 403. It must not be replayed automatically.
+ if err := client.setFirstLastPiecePriority(context.Background(), hash, true); err == nil {
+  t.Fatal("expected expired-session toggle to be reported without replay")
+ }
+ mu.Lock()
+ state, logins, requests, applied := firstLast, loginCount, toggleRequests, appliedToggles
+ mu.Unlock()
+ if state || logins != 1 || requests != 1 || applied != 0 {
+  t.Fatalf("first attempt state=%v logins=%d requests=%d applied=%d; expected no replay", state, logins, requests, applied)
+ }
+
+ // A later reconciliation first re-authenticates and reads the real state,
+ // then performs exactly one toggle.
  if err := client.setFirstLastPiecePriority(context.Background(), hash, true); err != nil { t.Fatal(err) }
- if !firstLast || loginCount != 2 || toggleRequests != 2 || appliedToggles != 1 {
-  t.Fatalf("firstLast=%v logins=%d requests=%d applied=%d; expected one successful toggle after re-auth", firstLast, loginCount, toggleRequests, appliedToggles)
+ mu.Lock()
+ state, logins, requests, applied = firstLast, loginCount, toggleRequests, appliedToggles
+ mu.Unlock()
+ if !state || logins != 2 || requests != 2 || applied != 1 {
+  t.Fatalf("reconciled state=%v logins=%d requests=%d applied=%d; expected one toggle after re-auth", state, logins, requests, applied)
  }
 }
 
