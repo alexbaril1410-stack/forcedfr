@@ -46,6 +46,38 @@ func (p holyArrsGrabPayload) titleID() int64 {
  if v, ok := p.Data["title_id"].(float64); ok { return int64(v) }
  return 0
 }
+func (p holyArrsGrabPayload) downloadID() int64 {
+ if v, ok := p.Data["download_id"].(float64); ok && v > 0 {
+  return int64(v)
+ }
+ return 0
+}
+
+const recoveryEventIDPrefix int64 = 1 << 62
+
+func recoveryGrabEvent(row holyArrsDownload) (pluginEvent, error) {
+ if row.ID <= 0 || row.ID >= recoveryEventIDPrefix || row.TitleID <= 0 || row.Hash == "" {
+  return pluginEvent{}, fmt.Errorf("active download row is missing a safe id, title id or torrent hash")
+ }
+ slotIDs := make([]int64, 0, len(row.Episodes))
+ for _, episode := range row.Episodes {
+  if episode.SlotID > 0 {
+   slotIDs = append(slotIDs, episode.SlotID)
+  }
+ }
+ payload, err := json.Marshal(map[string]any{
+  "data": map[string]any{
+   "title_id": row.TitleID,
+   "download_id": row.ID,
+   "slot_ids": slotIDs,
+  },
+ })
+ if err != nil {
+  return pluginEvent{}, fmt.Errorf("encode recovered download event: %w", err)
+ }
+ return pluginEvent{Event: "download.grab", ID: recoveryEventIDPrefix | row.ID, Payload: payload}, nil
+}
+
 func (c *holyArrsClient) downloads(ctx context.Context) ([]holyArrsDownload, error) {
  path := "/api/v1/downloads/view?" + url.Values{"limit": []string{"500"}}.Encode()
  body, err := c.get(ctx, path)
@@ -65,6 +97,9 @@ func (c *holyArrsClient) matchGrab(ctx context.Context, payload json.RawMessage)
  matches := make([]holyArrsDownload, 0, 1)
  for _, row := range rows {
   if row.TitleID != titleID || !row.Active || row.Protocol != "torrent" || row.ID <= 0 || row.DownloaderID <= 0 || row.Hash == "" {
+   continue
+  }
+  if wantedDownloadID := p.downloadID(); wantedDownloadID > 0 && row.ID != wantedDownloadID {
    continue
   }
   if len(wantedSlots) > 0 && len(row.Episodes) > 0 {
