@@ -56,8 +56,17 @@ func (s *pendingGrabStore) list() []pluginEvent {
 func (s *pendingGrabStore) remove(id int64) error {
  s.mu.Lock()
  defer s.mu.Unlock()
+ previous, existed := s.events[id]
+ if !existed {
+  return nil
+ }
  delete(s.events, id)
- return s.saveLocked()
+ if err := s.saveLocked(); err != nil {
+  // Keep the event retryable in this process as well as on disk.
+  s.events[id] = previous
+  return err
+ }
+ return nil
 }
 
 func (s *pendingGrabStore) saveLocked() error {
