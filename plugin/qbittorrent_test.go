@@ -471,3 +471,50 @@ func TestQBittorrentAmbiguousToggleResponseRestoresOriginalStateWithoutDoubleTog
   t.Fatal("snapshot must be removed after successful restoration")
  }
 }
+
+
+func TestQBittorrentRequiresSupportedWebAPIVersion(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		version string
+		wantErr bool
+	}{
+		{name: "supported 2.0", version: "2.0"},
+		{name: "supported patch version", version: "2.1.3"},
+		{name: "old API", version: "1.9", wantErr: true},
+		{name: "malformed API", version: "v2", wantErr: true},
+		{name: "empty API", version: "", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/v2/auth/login":
+					_, _ = w.Write([]byte("Ok."))
+				case "/api/v2/app/version":
+					_, _ = w.Write([]byte("v5.1.0"))
+				case "/api/v2/app/webapiVersion":
+					_, _ = w.Write([]byte(tc.version))
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer srv.Close()
+			client, err := newQBittorrentClient(srv.URL, "user", "pass")
+			if err != nil { t.Fatal(err) }
+			err = client.ensureLogin(context.Background())
+			if (err != nil) != tc.wantErr { t.Fatalf("ensureLogin error = %v, wantErr %v", err, tc.wantErr) }
+			if tc.wantErr && client.loggedIn { t.Fatal("client marked logged in with unsupported API") }
+			if !tc.wantErr && (!client.loggedIn || client.webAPIVersion != tc.version) {
+				t.Fatalf("API version not retained: loggedIn=%v version=%q", client.loggedIn, client.webAPIVersion)
+			}
+		})
+	}
+}
+
+func TestValidateQBittorrentWebAPIVersionRejectsMalformedComponents(t *testing.T) {
+	for _, version := range []string{"2", "2.", "2.x", "2.0.0.1", "-1.0", "  "} {
+		if err := validateQBittorrentWebAPIVersion(version); err == nil {
+			t.Errorf("version %q unexpectedly accepted", version)
+		}
+	}
+}
