@@ -312,16 +312,6 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 			return fmt.Errorf("restore qBittorrent settings after metadata inspection: %w", err)
 		}
 		return evaluatePersistedMetadata(ctx, api, inspections, record)
-		if err := inspections.put(record); err != nil {
-			return fmt.Errorf("persist extracted media metadata: %w", err)
-		}
-		if err := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); err != nil {
-			return fmt.Errorf("restore qBittorrent settings after metadata inspection: %w", err)
-		}
-		if err := applyPendingDecisionAction(ctx, api, inspections, record); err != nil {
-			return err
-		}
-		log.Printf("grab event %d inspected HolyArrs download %d: %s, %d track(s), decision %s (%s), %d verified bytes", ev.ID, matched.ID, metadata.Container, len(metadata.Tracks), decision.Status, strings.Join(decision.Reasons, "; "), readBytes)
 	case "download.done", "download.failed", "download.rejected", "download.vanished":
 		log.Printf("download lifecycle event received: %s (event id %d)", ev.Event, ev.ID)
 	default:
