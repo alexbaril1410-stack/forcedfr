@@ -3,10 +3,12 @@ package main
 import (
  "context"
  "encoding/json"
+ "fmt"
  "net/http"
  "net/http/httptest"
  "sync"
  "testing"
+ "time"
 )
 
 func TestQBittorrentClientLogsInAndFindsTorrentByHash(t *testing.T) {
@@ -517,4 +519,63 @@ func TestValidateQBittorrentWebAPIVersionRejectsMalformedComponents(t *testing.T
 			t.Errorf("version %q unexpectedly accepted", version)
 		}
 	}
+}
+
+
+func TestQBittorrentClientSerializesConcurrentAuthenticatedRequests(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+	var mu sync.Mutex
+	active, maxActive := 0, 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/auth/login":
+			http.SetCookie(w, &http.Cookie{Name: "SID", Value: "session", Path: "/"})
+			_, _ = w.Write([]byte("Ok."))
+		case "/api/v2/app/version":
+			_, _ = w.Write([]byte("v5.2.0"))
+		case "/api/v2/app/webapiVersion":
+			_, _ = w.Write([]byte("2.0"))
+		case "/api/v2/torrents/info":
+			mu.Lock()
+			active++
+			if active > maxActive { maxActive = active }
+			concurrent := active > 1
+			mu.Unlock()
+			if concurrent {
+				http.Error(w, "concurrent API request", http.StatusForbidden)
+			} else {
+				time.Sleep(10 * time.Millisecond)
+				_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash: hash, Name: "Film"}})
+			}
+			mu.Lock()
+			active--
+			mu.Unlock()
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client, err := newQBittorrentClient(server.URL, "user", "pass")
+	if err != nil { t.Fatal(err) }
+	const workers = 8
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			torrent, err := client.torrentByHash(context.Background(), hash)
+			if err == nil && torrent.Hash != hash { err = fmt.Errorf("unexpected torrent hash %q", torrent.Hash) }
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil { t.Fatalf("concurrent torrent lookup failed: %v", err) }
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if maxActive != 1 { t.Fatalf("maximum concurrent authenticated requests = %d, want 1", maxActive) }
 }
