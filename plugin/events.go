@@ -201,6 +201,9 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 			if err := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); err != nil {
 				return fmt.Errorf("restore qBittorrent settings after saved inspection: %w", err)
 			}
+			if saved.Status == "metadata_extracted" {
+				return evaluatePersistedMetadata(ctx, api, inspections, saved)
+			}
 			return applyPendingDecisionAction(ctx, api, inspections, saved)
 		}
 		titleContext, err := api.titleMetadata(ctx, matched.TitleID)
@@ -296,55 +299,19 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		record.Status = "metadata_ready"
 		record.Metadata = metadata
 		record.Reason = ""
-		policy := decisionPolicyFromEnvironment()
-		decision := evaluateMedia(metadata, policy)
-		targetLanguage := forcedSubtitleLanguageFromEnvironment()
-		aiKey := strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_OPENAI_API_KEY"))
-		manualForcedConfigured := false
-		for _, language := range policy.RequiredForcedSubtitleLanguages {
-			if canonicalLanguage(language) == canonicalLanguage(targetLanguage) {
-				manualForcedConfigured = true
-				break
-			}
+		record.Status = "metadata_extracted"
+		record.Decision = ""
+		record.DecisionReasons = nil
+		record.Reason = ""
+		record.ActionState = ""
+		record.NotificationState = ""
+		if err := inspections.put(record); err != nil {
+			return fmt.Errorf("persist extracted media metadata before decision: %w", err)
 		}
-		if len(policy.RequiredForcedSubtitleLanguages) == 0 && aiKey == "" {
-			decision = addAIReview(decision, "Aucune règle manuelle ni clé IA n'est configurée pour évaluer le besoin de sous-titres forcés.")
+		if err := qbit.restorePartialInspection(ctx, matched.Hash, optionStore); err != nil {
+			return fmt.Errorf("restore qBittorrent settings after metadata inspection: %w", err)
 		}
-		if aiKey != "" && !manualForcedConfigured {
-			if forcedSubtitleTrackPresent(metadata, targetLanguage) {
-				decision = markPassWhenAIRequirementSatisfied(decision, fmt.Sprintf("Une piste de sous-titres forcés en %s est déjà présente.", canonicalLanguage(targetLanguage)))
-			} else {
-				model := strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_OPENAI_MODEL"))
-				aiClient, clientErr := newOpenAIForcedNeedClient(aiKey, model)
-				if clientErr != nil {
-					record.AIError = clientErr.Error()
-					decision = addAIReview(decision, "L'évaluation IA n'a pas pu être configurée : "+clientErr.Error())
-				} else {
-					assessment, assessErr := aiClient.assess(ctx, titleContext, metadata, targetLanguage)
-					if assessErr != nil {
-						record.AIError = assessErr.Error()
-						decision = addAIReview(decision, "L'évaluation IA du besoin de sous-titres forcés a échoué ; vérification nécessaire.")
-					} else {
-						record.AIForcedAssessment = &assessment
-						decision = applyForcedNeedAssessment(decision, metadata, targetLanguage, assessment, aiConfidenceThresholdFromEnvironment())
-					}
-				}
-			}
-		}
-		record.Decision = decision.Status
-		record.DecisionReasons = decision.Reasons
-		record.DecidedAt = decision.DecidedAt
-		switch decision.Status {
-		case decisionReject:
-			record.ActionState = "pending"
-			record.NotificationState = "pending"
-		case decisionReview:
-			record.ActionState = "review_pause_pending"
-			record.NotificationState = "pending"
-		default:
-			record.ActionState = "not_required"
-			record.NotificationState = "not_required"
-		}
+		return evaluatePersistedMetadata(ctx, api, inspections, record)
 		if err := inspections.put(record); err != nil {
 			return fmt.Errorf("persist extracted media metadata: %w", err)
 		}
@@ -363,6 +330,69 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 	return nil
 }
 
+
+
+func evaluatePersistedMetadata(ctx context.Context, api *holyArrsClient, inspections *inspectionStore, record inspectionRecord) error {
+	if record.Status != "metadata_extracted" {
+		return fmt.Errorf("cannot evaluate metadata in status %q", record.Status)
+	}
+	metadata := record.Metadata
+	titleContext := record.TitleContext
+	policy := decisionPolicyFromEnvironment()
+	decision := evaluateMedia(metadata, policy)
+	targetLanguage := forcedSubtitleLanguageFromEnvironment()
+	aiKey := strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_OPENAI_API_KEY"))
+	manualForcedConfigured := false
+	for _, language := range policy.RequiredForcedSubtitleLanguages {
+		if canonicalLanguage(language) == canonicalLanguage(targetLanguage) {
+			manualForcedConfigured = true
+			break
+		}
+	}
+	if len(policy.RequiredForcedSubtitleLanguages) == 0 && aiKey == "" {
+		decision = addAIReview(decision, "Aucune règle manuelle ni clé IA n'est configurée pour évaluer le besoin de sous-titres forcés.")
+	}
+	if aiKey != "" && !manualForcedConfigured {
+		if forcedSubtitleTrackPresent(metadata, targetLanguage) {
+			decision = markPassWhenAIRequirementSatisfied(decision, fmt.Sprintf("Une piste de sous-titres forcés en %s est déjà présente.", canonicalLanguage(targetLanguage)))
+		} else {
+			model := strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_OPENAI_MODEL"))
+			aiClient, clientErr := newOpenAIForcedNeedClient(aiKey, model)
+			if clientErr != nil {
+				record.AIError = clientErr.Error()
+				decision = addAIReview(decision, "L'évaluation IA n'a pas pu être configurée : "+clientErr.Error())
+			} else {
+				assessment, assessErr := aiClient.assess(ctx, titleContext, metadata, targetLanguage)
+				if assessErr != nil {
+					record.AIError = assessErr.Error()
+					decision = addAIReview(decision, "L'évaluation IA du besoin de sous-titres forcés a échoué ; vérification nécessaire.")
+				} else {
+					record.AIForcedAssessment = &assessment
+					decision = applyForcedNeedAssessment(decision, metadata, targetLanguage, assessment, aiConfidenceThresholdFromEnvironment())
+				}
+			}
+		}
+	}
+	record.Decision = decision.Status
+	record.DecisionReasons = decision.Reasons
+	record.DecidedAt = decision.DecidedAt
+	record.Status = "metadata_ready"
+	switch decision.Status {
+	case decisionReject:
+		record.ActionState = "pending"
+		record.NotificationState = "pending"
+	case decisionReview:
+		record.ActionState = "review_pause_pending"
+		record.NotificationState = "pending"
+	default:
+		record.ActionState = "not_required"
+		record.NotificationState = "not_required"
+	}
+	if err := inspections.put(record); err != nil {
+		return fmt.Errorf("persist media decision: %w", err)
+	}
+	return applyPendingDecisionAction(ctx, api, inspections, record)
+}
 
 func applyPendingDecisionAction(ctx context.Context, api *holyArrsClient, inspections *inspectionStore, record inspectionRecord) error {
 	if decisionModeFromEnvironment() != "enforce" {
