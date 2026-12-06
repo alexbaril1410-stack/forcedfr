@@ -82,3 +82,56 @@ func TestQBittorrentSnapshotSurvivesRestartAfterAmbiguousPreparationFailure(t *t
 		t.Fatal("snapshot should be removed after successful restoration")
 	}
 }
+
+
+func TestQBittorrentRestartRestoresSnapshotPersistedBeforeAnyOptionChange(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+	var toggleRequests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/auth/login":
+			http.SetCookie(w, &http.Cookie{Name: "SID", Value: "session", Path: "/"})
+			_, _ = w.Write([]byte("Ok."))
+		case "/api/v2/app/version":
+			_, _ = w.Write([]byte("v5.2.0"))
+		case "/api/v2/torrents/info":
+			_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
+				Hash: hash, SequentialDownload: false, FirstLastPiecePriority: false,
+			}})
+		case "/api/v2/torrents/toggleSequentialDownload", "/api/v2/torrents/toggleFirstLastPiecePrio":
+			toggleRequests.Add(1)
+			w.WriteHeader(http.StatusOK)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	dataDir := t.TempDir()
+	store := newTorrentOptionStore(dataDir)
+	if err := store.put(torrentOptionSnapshot{
+		Hash: hash, SequentialDownload: false, FirstLastPiecePriority: false,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate a crash immediately after the original options snapshot was
+	// persisted but before the first qBittorrent setting change was sent.
+	restartedStore := newTorrentOptionStore(dataDir)
+	if err := restartedStore.load(); err != nil {
+		t.Fatal(err)
+	}
+	client, err := newQBittorrentClient(server.URL, "user", "pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := client.restorePartialInspection(context.Background(), hash, restartedStore); err != nil {
+		t.Fatal(err)
+	}
+	if got := toggleRequests.Load(); got != 0 {
+		t.Fatalf("restoration toggled unchanged options %d times", got)
+	}
+	if _, ok := restartedStore.get(hash); ok {
+		t.Fatal("snapshot should be cleared after confirming original settings are already active")
+	}
+}
