@@ -96,3 +96,47 @@ func mp4TrackBytesWithExtra(handler, language string, sampleEntry []byte, extra 
 	mdia := mp4BoxBytes("mdia", append(append(mp4BoxBytes("mdhd", mdhd), mp4BoxBytes("hdlr", hdlr)...), minf...))
 	return mp4BoxBytes("trak", append(mdia, extra...))
 }
+
+
+func TestParseMP4MetadataSupportsExtendedSizeMoovBox(t *testing.T) {
+	payload := mp4TrackBytes("vide", "eng", mp4BoxBytes("avc1", make([]byte, 78)))
+	moov := make([]byte, 16, 16+len(payload))
+	binary.BigEndian.PutUint32(moov[:4], 1)
+	copy(moov[4:8], "moov")
+	binary.BigEndian.PutUint64(moov[8:16], uint64(16+len(payload)))
+	moov = append(moov, payload...)
+	got, err := parseMP4Metadata(moov)
+	if err != nil {
+		t.Fatalf("parseMP4Metadata() with extended-size moov: %v", err)
+	}
+	if len(got.Tracks) != 1 || got.Tracks[0].Type != 1 {
+		t.Fatalf("metadata = %+v", got)
+	}
+}
+
+func TestParseMP4MetadataSupportsZeroSizedFinalMoovBox(t *testing.T) {
+	payload := mp4TrackBytes("vide", "eng", mp4BoxBytes("avc1", make([]byte, 78)))
+	moov := append([]byte{0, 0, 0, 0, 'm', 'o', 'o', 'v'}, payload...)
+	got, err := parseMP4Metadata(moov)
+	if err != nil {
+		t.Fatalf("parseMP4Metadata() with size-zero moov: %v", err)
+	}
+	if len(got.Tracks) != 1 || got.Tracks[0].Type != 1 {
+		t.Fatalf("metadata = %+v", got)
+	}
+}
+
+func TestParseMP4MetadataSupportsVersionOneMovieHeader(t *testing.T) {
+	mvhd := make([]byte, 32)
+	mvhd[0] = 1
+	binary.BigEndian.PutUint32(mvhd[20:24], 1000)
+	binary.BigEndian.PutUint64(mvhd[24:32], 300000)
+	moov := mp4BoxBytes("moov", append(mp4BoxBytes("mvhd", mvhd), mp4TrackBytes("vide", "eng", mp4BoxBytes("avc1", make([]byte, 78)))...))
+	got, err := parseMP4Metadata(moov)
+	if err != nil {
+		t.Fatalf("parseMP4Metadata() version-one mvhd: %v", err)
+	}
+	if got.DurationSeconds != 300 {
+		t.Fatalf("duration = %v, want 300", got.DurationSeconds)
+	}
+}
