@@ -3,6 +3,9 @@ package main
 import (
  "context"
  "encoding/json"
+ "net/http"
+ "net/http/httptest"
+ "os"
  "testing"
  "strings"
 )
@@ -55,4 +58,84 @@ func TestPendingGrabRemainsQueuedWhenHolyArrsClientUnavailable(t *testing.T) {
  processPendingGrabEvents(context.Background(), pending, nil, nil, nil, newInspectionStore(dir), newTorrentOptionStore(dir))
  got := pending.list()
  if len(got) != 1 || got[0].ID != 202 { t.Fatalf("failed event was not retained: %+v", got) }
+}
+
+
+func TestPendingGrabCleanupFailureAfterRemoteRejectDoesNotRepeatAction(t *testing.T) {
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "enforce")
+	const downloadID = int64(42)
+	active := true
+	rejectPosts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/downloads/view":
+			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{
+				ID: downloadID, TitleID: 123, Protocol: "torrent", DownloaderID: 7,
+				Hash: "reject-retry-hash", Active: active,
+			}}})
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/downloads/42/remove":
+			rejectPosts++
+			active = false
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	api, err := newHolyArrsClient(server.URL, "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	inspections := newInspectionStore(dir)
+	record := inspectionRecord{
+		EventID: 501, DownloadID: downloadID, TitleID: 123, Hash: "reject-retry-hash",
+		Status: "metadata_ready", Decision: decisionReject, ActionState: "pending",
+	}
+	if err := inspections.put(record); err != nil {
+		t.Fatal(err)
+	}
+	pending := newPendingGrabStore(dir)
+	event := pluginEvent{Event: "download.grab", ID: record.EventID, Payload: json.RawMessage(`{"movie":{"id":123}}`)}
+	if err := pending.put(event); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate a filesystem failure only when the successfully processed
+	// pending event is removed. The remote action and local decision checkpoint
+	// both succeed, but the queue entry must remain durable and retryable.
+	blocker := dir + "/not-a-directory"
+	if err := os.WriteFile(blocker, []byte("block"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pending.path = blocker + "/pending-grabs.json"
+	processPendingGrabEvents(context.Background(), pending, api, nil, nil, inspections, newTorrentOptionStore(dir))
+	if active || rejectPosts != 1 {
+		t.Fatalf("remote rejection state active=%v POST count=%d", active, rejectPosts)
+	}
+	if got := pending.list(); len(got) != 1 || got[0].ID != event.ID {
+		t.Fatalf("pending event was lost after queue cleanup failure: %+v", got)
+	}
+	if got, ok := inspections.get(record.Hash); !ok || got.ActionState != "applied" {
+		t.Fatalf("remote action checkpoint = %+v, found=%v", got, ok)
+	}
+
+	// Restart from the durable files. HolyArrs already reports the download
+	// inactive, so recovery must not send another remove request.
+	restartedPending := newPendingGrabStore(dir)
+	if err := restartedPending.load(); err != nil {
+		t.Fatal(err)
+	}
+	restartedInspections := newInspectionStore(dir)
+	if err := restartedInspections.load(); err != nil {
+		t.Fatal(err)
+	}
+	processPendingGrabEvents(context.Background(), restartedPending, api, nil, nil, restartedInspections, newTorrentOptionStore(dir))
+	if got := restartedPending.list(); len(got) != 0 {
+		t.Fatalf("pending event was not cleared after successful retry: %+v", got)
+	}
+	if rejectPosts != 1 {
+		t.Fatalf("remote rejection was repeated %d times, want exactly once", rejectPosts)
+	}
 }
