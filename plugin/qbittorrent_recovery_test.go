@@ -1,0 +1,84 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+)
+
+func TestQBittorrentSnapshotSurvivesRestartAfterAmbiguousPreparationFailure(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+	var firstLast atomic.Bool
+	var toggleRequests atomic.Int32
+	firstLast.Store(false)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/auth/login":
+			http.SetCookie(w, &http.Cookie{Name: "SID", Value: "session", Path: "/"})
+			_, _ = w.Write([]byte("Ok."))
+		case "/api/v2/app/version":
+			_, _ = w.Write([]byte("v5.2.0"))
+		case "/api/v2/torrents/info":
+			_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
+				Hash: hash, SequentialDownload: false, FirstLastPiecePriority: firstLast.Load(),
+			}})
+		case "/api/v2/torrents/toggleFirstLastPiecePrio":
+			toggleRequests.Add(1)
+			applied := !firstLast.Load()
+			firstLast.Store(applied)
+			if applied {
+				// qBittorrent applies the toggle, but the client receives an error.
+				http.Error(w, "response lost after applying toggle", http.StatusServiceUnavailable)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	dataDir := t.TempDir()
+	store := newTorrentOptionStore(dataDir)
+	firstClient, err := newQBittorrentClient(server.URL, "user", "pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := firstClient.preparePartialInspection(context.Background(), hash, store); err == nil {
+		t.Fatal("expected preparation to report the ambiguous qBittorrent response")
+	}
+	if !firstLast.Load() {
+		t.Fatal("test server did not apply the first/last-piece priority toggle")
+	}
+	snapshot, ok := store.get(hash)
+	if !ok || snapshot.FirstLastPiecePriority {
+		t.Fatalf("original snapshot was not persisted: %+v, present=%v", snapshot, ok)
+	}
+
+	// Simulate a process restart: both the qBittorrent client and option store
+	// are reconstructed from durable state before restoration is attempted.
+	reloadedStore := newTorrentOptionStore(dataDir)
+	if err := reloadedStore.load(); err != nil {
+		t.Fatal(err)
+	}
+	secondClient, err := newQBittorrentClient(server.URL, "user", "pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := secondClient.restorePartialInspection(context.Background(), hash, reloadedStore); err != nil {
+		t.Fatalf("restore after restart: %v", err)
+	}
+	if firstLast.Load() {
+		t.Fatal("original first/last-piece priority setting was not restored")
+	}
+	if got := toggleRequests.Load(); got != 2 {
+		t.Fatalf("toggle requests = %d, want one apply and one restore", got)
+	}
+	if _, ok := reloadedStore.get(hash); ok {
+		t.Fatal("snapshot should be removed after successful restoration")
+	}
+}
