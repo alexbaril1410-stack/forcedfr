@@ -140,7 +140,7 @@ func main() {
 		if err != nil {
 			log.Printf("qBittorrent connectivity check failed; verify the allowed host, address, port, Web UI and credentials: %v", err)
 		} else {
-			log.Printf("qBittorrent connectivity check passed (Web API %s)", qbit.version)
+			log.Printf("qBittorrent connectivity check passed (version %s, Web API %s)", qbit.version, qbit.webAPIVersion)
 		}
 	}
 	pending := newPendingGrabStore(cfg.dataDir)
