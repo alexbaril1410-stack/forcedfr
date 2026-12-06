@@ -195,7 +195,7 @@ func TestPersistedMetadataRecoveryAfterLostRestoreResponseAcrossRestart(t *testi
 	if err := handlePluginEvent(context.Background(), event, api, qb, nil, store, options); err == nil {
 		t.Fatal("expected the lost qBittorrent restore response to leave recovery pending")
 	}
-	if !firstLast.Load() {
+	if firstLast.Load() {
 		// The first request toggled true to false; false is the original value.
 		t.Fatal("test server did not apply the restoration before dropping its response")
 	}
