@@ -55,6 +55,7 @@ Ne passer en mode `enforce` qu'après validation complète de la section précé
 
 - [ ] Interrompre le plugin après création d'un snapshot qBittorrent, puis redémarrer : les réglages initiaux doivent être restaurés.
 - [ ] Simuler une panne qBittorrent pendant la restauration : le snapshot doit rester présent jusqu'à restauration complète.
+- [ ] Simuler une réponse réseau perdue après que qBittorrent a effectivement appliqué la restauration : après redémarrage, Forced Detect doit relire l'état réel, ne pas rejouer la bascule et ne supprimer le snapshot qu'après confirmation.
 - [ ] Simuler une panne temporaire de l'API HolyArrs : les actions et notifications en attente doivent rester récupérables.
 - [ ] Vérifier la réconciliation périodique après un événement manqué.
 - [ ] Vérifier qu'un événement déjà traité mais rejoué ne provoque ni nouvelle analyse inutile ni double action.
