@@ -68,14 +68,18 @@ func TestGrabReplayAfterCheckpointWriteFailureDoesNotReinspectOrRepeatDecision(t
 	if err := restartedPending.load(); err != nil {
 		t.Fatal(err)
 	}
-	readPluginEvents(context.Background(), bytes.NewReader(append(encoded, '\n')), restartedCheckpoint, api, nil, restartedPending, nil, inspections, newTorrentOptionStore(dataDir))
+	restartedInspections := newInspectionStore(dataDir)
+	if err := restartedInspections.load(); err != nil {
+		t.Fatal(err)
+	}
+	readPluginEvents(context.Background(), bytes.NewReader(append(encoded, '\n')), restartedCheckpoint, api, nil, restartedPending, nil, restartedInspections, newTorrentOptionStore(dataDir))
 	if restartedCheckpoint.last() != eventID {
 		t.Fatalf("replayed event checkpoint = %d, want %d", restartedCheckpoint.last(), eventID)
 	}
 	if got := restartedPending.list(); len(got) != 0 {
 		t.Fatalf("replayed event unexpectedly remained pending: %+v", got)
 	}
-	if saved, ok := inspections.get(hash); !ok || saved.Decision != decisionPass || saved.Status != "metadata_ready" {
+	if saved, ok := restartedInspections.get(hash); !ok || saved.Decision != decisionPass || saved.Status != "metadata_ready" {
 		t.Fatalf("saved decision changed after replay: %+v, found=%v", saved, ok)
 	}
 }
