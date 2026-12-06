@@ -26,7 +26,7 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Prévoir jusqu'à dix volumes autorisés en lecture seule.
 - [x] Ajouter les réglages qBittorrent avec mot de passe de type secret.
 - [x] Vérifier gofmt, go vet, go test et les compilations Linux amd64, arm64 et arm/v7 sur le socle initial.
-- [ ] Remplacer l'adresse de support provisoire avant publication.
+- [x] Supprimer l'adresse e-mail fictive du manifeste ; conserver l'URL GitHub Issues comme point de contact public valide.
 
 ### Lot 1 — Contrat HolyArrs
 - [x] Déclarer les événements de cycle de vie des téléchargements dans le manifeste.
