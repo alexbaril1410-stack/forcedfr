@@ -292,3 +292,167 @@ func TestDecisionResumesFromPersistedExtractedMetadataAfterRestart(t *testing.T)
 		t.Fatalf("resumed decision = %+v, found=%v", decided, ok)
 	}
 }
+
+
+func TestDownloadGrabPipelineEnforceRejectAndReviewAcrossRestart(t *testing.T) {
+	for _, scenario := range []struct {
+		name          string
+		fileName      string
+		wantDecision  decisionStatus
+		wantStatus    string
+		wantRemove    int
+		wantPause     int
+	}{
+		{name: "REJECT missing required audio", fileName: "Film.mkv", wantDecision: decisionReject, wantStatus: "metadata_ready", wantRemove: 1},
+		{name: "REVIEW ambiguous video selection", fileName: "readme.txt", wantDecision: decisionReview, wantStatus: "review_required", wantPause: 1},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "enforce")
+			t.Setenv("HOLYARRS_PLUGIN_SETTING_REQUIRED_AUDIO_LANGUAGES", "fra")
+			t.Setenv("HOLYARRS_PLUGIN_SETTING_REQUIRED_FORCED_SUBTITLE_LANGUAGES", "fra")
+			t.Setenv("HOLYARRS_PLUGIN_SETTING_OPENAI_API_KEY", "")
+
+			root := t.TempDir()
+			const hash = "abcdef0123456789abcdef0123456789abcdef01"
+			mediaBytes := []byte("not parsed for REVIEW")
+			if scenario.wantDecision == decisionReject {
+				audio := ebmlElementBytes(0xAE,
+					ebmlElementBytes(0xD7, []byte{1}),
+					ebmlElementBytes(0x83, []byte{2}),
+					ebmlElementBytes(0x86, []byte("A_AAC")),
+					ebmlElementBytes(0x22B59C, []byte("eng")),
+				)
+				video := ebmlElementBytes(0xAE,
+					ebmlElementBytes(0xD7, []byte{2}),
+					ebmlElementBytes(0x83, []byte{1}),
+					ebmlElementBytes(0x86, []byte("V_MPEG4/ISO/AVC")),
+				)
+				tracks := ebmlElementBytes(0x1654AE6B, audio, video)
+				segment := append([]byte{0x18, 0x53, 0x80, 0x67, 0xFF}, tracks...)
+				mediaBytes = append(ebmlElementBytes(0x1A45DFA3), segment...)
+			}
+			mediaPath := filepath.Join(root, scenario.fileName)
+			if err := os.WriteFile(mediaPath, mediaBytes, 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			active := true
+			paused := false
+			removeCalls, pauseCalls := 0, 0
+			holy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/v1/titles/123":
+					_, _ = w.Write([]byte(`{"id":123,"kind":"movie","name":"Example film","original_language":"en"}`))
+				case "/api/v1/downloads/view":
+					state := "downloading"
+					if paused { state = "paused" }
+					if !active { state = "removed" }
+					_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{
+						ID: 42, TitleID: 123, Protocol: "torrent", DownloaderID: 7, Hash: hash,
+						Active: active, State: state,
+					}}})
+				case "/api/v1/downloads/42/remove":
+					removeCalls++
+					active = false
+					w.WriteHeader(http.StatusNoContent)
+				case "/api/v1/downloads/42/pause":
+					pauseCalls++
+					paused = true
+					w.WriteHeader(http.StatusNoContent)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer holy.Close()
+
+			firstLast := false
+			qbit := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/v2/auth/login":
+					http.SetCookie(w, &http.Cookie{Name: "SID", Value: "test-session", Path: "/"})
+					_, _ = w.Write([]byte("Ok."))
+				case "/api/v2/app/version":
+					_, _ = w.Write([]byte("v5.2.0"))
+				case "/api/v2/app/webapiVersion":
+					_, _ = w.Write([]byte("2.0"))
+				case "/api/v2/torrents/info":
+					_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
+						Hash: hash, Name: "Film", SavePath: root, ContentPath: mediaPath,
+						Size: int64(len(mediaBytes)), Progress: 1, FirstLastPiecePriority: firstLast,
+					}})
+				case "/api/v2/torrents/files":
+					_ = json.NewEncoder(w).Encode([]qBittorrentFile{{
+						Index: 0, Name: scenario.fileName, Size: int64(len(mediaBytes)), PieceRange: []int{0, 0},
+					}})
+				case "/api/v2/torrents/toggleFirstLastPiecePrio":
+					firstLast = !firstLast
+					w.WriteHeader(http.StatusOK)
+				case "/api/v2/torrents/properties":
+					_ = json.NewEncoder(w).Encode(qBittorrentTorrentProperties{PieceSize: 4096, TotalSize: int64(len(mediaBytes)), PiecesNum: 1})
+				case "/api/v2/torrents/pieceStates":
+					_, _ = w.Write([]byte("[2]"))
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer qbit.Close()
+
+			api, err := newHolyArrsClient(holy.URL, "holy-token")
+			if err != nil { t.Fatal(err) }
+			qb, err := newQBittorrentClient(qbit.URL, "user", "pass")
+			if err != nil { t.Fatal(err) }
+			paths, err := newDownloadPathResolver("", []string{root})
+			if err != nil { t.Fatal(err) }
+
+			dataDir := t.TempDir()
+			inspections := newInspectionStore(dataDir)
+			optionStore := newTorrentOptionStore(dataDir)
+			if err := optionStore.load(); err != nil { t.Fatal(err) }
+			pending := newPendingGrabStore(dataDir)
+			checkpoint := newEventState(dataDir)
+			if err := checkpoint.load(); err != nil { t.Fatal(err) }
+			event := pluginEvent{Event: "download.grab", ID: 301, Payload: json.RawMessage(`{"movie":{"id":123},"data":{}}`)}
+			line, err := json.Marshal(event)
+			if err != nil { t.Fatal(err) }
+			readPluginEvents(context.Background(), bytes.NewReader(append(line, '\n')), checkpoint, api, qb, pending, paths, inspections, optionStore)
+
+			if checkpoint.last() != event.ID { t.Fatalf("checkpoint = %d, want %d", checkpoint.last(), event.ID) }
+			if got := pending.list(); len(got) != 0 { t.Fatalf("completed event remains pending: %+v", got) }
+			record, ok := inspections.get(hash)
+			if !ok { t.Fatal("decision record was not persisted") }
+			if record.Decision != scenario.wantDecision || record.Status != scenario.wantStatus {
+				t.Fatalf("decision record = %+v, want %s/%s", record, scenario.wantStatus, scenario.wantDecision)
+			}
+			if firstLast || len(optionStore.list()) != 0 {
+				t.Fatalf("qBittorrent settings were not restored: firstLast=%v snapshots=%+v", firstLast, optionStore.list())
+			}
+			if removeCalls != scenario.wantRemove || pauseCalls != scenario.wantPause {
+				t.Fatalf("HolyArrs actions remove=%d pause=%d, want %d/%d", removeCalls, pauseCalls, scenario.wantRemove, scenario.wantPause)
+			}
+
+			// Reload every durable store and recreate both API clients, as on a
+			// process restart. Replaying the same grab must not repeat actions.
+			reloadedInspections := newInspectionStore(dataDir)
+			if err := reloadedInspections.load(); err != nil { t.Fatal(err) }
+			reloadedOptions := newTorrentOptionStore(dataDir)
+			if err := reloadedOptions.load(); err != nil { t.Fatal(err) }
+			reloadedPending := newPendingGrabStore(dataDir)
+			if err := reloadedPending.load(); err != nil { t.Fatal(err) }
+			reloadedCheckpoint := newEventState(dataDir)
+			if err := reloadedCheckpoint.load(); err != nil { t.Fatal(err) }
+			api, err = newHolyArrsClient(holy.URL, "holy-token")
+			if err != nil { t.Fatal(err) }
+			qb, err = newQBittorrentClient(qbit.URL, "user", "pass")
+			if err != nil { t.Fatal(err) }
+			if err := handlePluginEvent(context.Background(), event, api, qb, paths, reloadedInspections, reloadedOptions); err != nil {
+				t.Fatalf("replay grab after restart: %v", err)
+			}
+			if removeCalls != scenario.wantRemove || pauseCalls != scenario.wantPause {
+				t.Fatalf("replay repeated remote action: remove=%d pause=%d", removeCalls, pauseCalls)
+			}
+			if reloadedCheckpoint.last() != event.ID || len(reloadedPending.list()) != 0 {
+				t.Fatalf("reloaded checkpoint/pending state changed unexpectedly: checkpoint=%d pending=%+v", reloadedCheckpoint.last(), reloadedPending.list())
+			}
+		})
+	}
+}
