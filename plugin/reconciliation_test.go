@@ -67,3 +67,55 @@ func TestQueueMissedDownloadRecoveryRetainsMarkerOnInventoryFailure(t *testing.T
  required, after := state.reconciliationRequired()
  if !required || after != 200 { t.Fatalf("failed recovery cleared marker: required=%v after=%d", required, after) }
 }
+
+
+func TestQueueMissedRecoveryRetriesPartialInventoryWithoutDuplicatingQueuedEvents(t *testing.T) {
+	rows := []holyArrsDownload{
+		{ID: 61, TitleID: 321, Protocol: "torrent", DownloaderID: 8, Hash: "first-valid", Active: true},
+		{ID: 62, TitleID: 321, Protocol: "torrent", DownloaderID: 8, Hash: "", Active: true},
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/downloads/view" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: rows})
+	}))
+	defer server.Close()
+	api, err := newHolyArrsClient(server.URL, "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	pending := newPendingGrabStore(dir)
+	inspections := newInspectionStore(dir)
+	state := newEventState(dir)
+	if err := state.markMissed(900); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := queueMissedDownloadRecovery(context.Background(), api, pending, inspections, state); err == nil {
+		t.Fatal("expected incomplete later inventory row to keep reconciliation pending")
+	}
+	if got := pending.list(); len(got) != 1 || got[0].ID != recoveryEventIDPrefix|61 {
+		t.Fatalf("durably queued partial recovery = %+v", got)
+	}
+	if required, after := state.reconciliationRequired(); !required || after != 900 {
+		t.Fatalf("partial recovery cleared marker: required=%v after=%d", required, after)
+	}
+
+	// HolyArrs becomes consistent before the next retry. The already queued
+	// first row must remain a single event while the second is added.
+	rows[1].Hash = "second-valid"
+	if err := queueMissedDownloadRecovery(context.Background(), api, pending, inspections, state); err != nil {
+		t.Fatalf("retry partial recovery: %v", err)
+	}
+	got := pending.list()
+	if len(got) != 2 || got[0].ID != recoveryEventIDPrefix|61 || got[1].ID != recoveryEventIDPrefix|62 {
+		t.Fatalf("recovered pending events after retry = %+v", got)
+	}
+	if required, _ := state.reconciliationRequired(); required {
+		t.Fatal("marker should clear after all active downloads are durably queued")
+	}
+}
