@@ -22,9 +22,9 @@ func TestQBittorrentSnapshotSurvivesRestartAfterAmbiguousPreparationFailure(t *t
 			http.SetCookie(w, &http.Cookie{Name: "SID", Value: "session", Path: "/"})
 			_, _ = w.Write([]byte("Ok."))
 		case "/api/v2/app/version":
-  case "/api/v2/app/webapiVersion":
-   _, _ = w.Write([]byte("2.0"))
 			_, _ = w.Write([]byte("v5.2.0"))
+		case "/api/v2/app/webapiVersion":
+			_, _ = w.Write([]byte("2.0"))
 		case "/api/v2/torrents/info":
 			_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
 				Hash: hash, SequentialDownload: false, FirstLastPiecePriority: firstLast.Load(),
@@ -96,9 +96,9 @@ func TestQBittorrentRestartRestoresSnapshotPersistedBeforeAnyOptionChange(t *tes
 			http.SetCookie(w, &http.Cookie{Name: "SID", Value: "session", Path: "/"})
 			_, _ = w.Write([]byte("Ok."))
 		case "/api/v2/app/version":
-  case "/api/v2/app/webapiVersion":
-   _, _ = w.Write([]byte("2.0"))
 			_, _ = w.Write([]byte("v5.2.0"))
+		case "/api/v2/app/webapiVersion":
+			_, _ = w.Write([]byte("2.0"))
 		case "/api/v2/torrents/info":
 			_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
 				Hash: hash, SequentialDownload: false, FirstLastPiecePriority: false,
@@ -151,9 +151,9 @@ func TestQBittorrentDoesNotChangeOptionsWhenSnapshotCannotBePersisted(t *testing
 			http.SetCookie(w, &http.Cookie{Name: "SID", Value: "session", Path: "/"})
 			_, _ = w.Write([]byte("Ok."))
 		case "/api/v2/app/version":
-  case "/api/v2/app/webapiVersion":
-   _, _ = w.Write([]byte("2.0"))
 			_, _ = w.Write([]byte("v5.2.0"))
+		case "/api/v2/app/webapiVersion":
+			_, _ = w.Write([]byte("2.0"))
 		case "/api/v2/torrents/info":
 			_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
 				Hash: hash, SequentialDownload: true, FirstLastPiecePriority: false,
@@ -200,9 +200,9 @@ func TestQBittorrentRestoredSettingsKeepSnapshotWhenCleanupPersistenceFails(t *t
 			http.SetCookie(w, &http.Cookie{Name: "SID", Value: "session", Path: "/"})
 			_, _ = w.Write([]byte("Ok."))
 		case "/api/v2/app/version":
-  case "/api/v2/app/webapiVersion":
-   _, _ = w.Write([]byte("2.0"))
 			_, _ = w.Write([]byte("v5.2.0"))
+		case "/api/v2/app/webapiVersion":
+			_, _ = w.Write([]byte("2.0"))
 		case "/api/v2/torrents/info":
 			_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
 				Hash: hash, SequentialDownload: false, FirstLastPiecePriority: false,
