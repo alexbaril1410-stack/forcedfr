@@ -255,6 +255,9 @@ func parseEBMLTrackEntry(data []byte) (mediaTrackMetadata, error) {
 		}
 		offset = child.end
 	}
+	if track.Type == 0 || track.CodecID == "" {
+		return mediaTrackMetadata{}, errMetadataIncomplete
+	}
 	return track, nil
 }
 
