@@ -19,6 +19,8 @@ func TestQBittorrentClientLogsInAndFindsTorrentByHash(t *testing.T) {
    http.SetCookie(w, &http.Cookie{Name:"SID", Value:"test-session", Path:"/"})
    _, _ = w.Write([]byte("Ok."))
   case "/api/v2/app/version":
+  case "/api/v2/app/webapiVersion":
+   _, _ = w.Write([]byte("2.0"))
    if _, err := r.Cookie("SID"); err != nil { t.Fatal("missing session cookie") }
    _, _ = w.Write([]byte("v5.1.0"))
   case "/api/v2/torrents/info":
@@ -66,6 +68,8 @@ func TestQBittorrentClientSetsAndVerifiesSequentialAndFirstLastOptions(t *testin
    http.SetCookie(w, &http.Cookie{Name:"SID", Value:"test-session", Path:"/"})
    _, _ = w.Write([]byte("Ok."))
   case "/api/v2/app/version":
+  case "/api/v2/app/webapiVersion":
+   _, _ = w.Write([]byte("2.0"))
    _, _ = w.Write([]byte("v5.1.0"))
   case "/api/v2/torrents/info":
    _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash:hash, SequentialDownload:sequential, FirstLastPiecePriority:firstLast}})
@@ -101,6 +105,8 @@ func TestQBittorrentClientAcceptsV52NoContentLoginAndSendsReferer(t *testing.T) 
    http.SetCookie(w, &http.Cookie{Name:"QBT_SID_8080", Value:"new-session", Path:"/"})
    w.WriteHeader(http.StatusNoContent)
   case "/api/v2/app/version":
+  case "/api/v2/app/webapiVersion":
+   _, _ = w.Write([]byte("2.0"))
    if _, err := r.Cookie("QBT_SID_8080"); err != nil { t.Error("missing qBittorrent 5.2 session cookie") }
    _, _ = w.Write([]byte("v5.2.0"))
   case "/api/v2/torrents/info":
@@ -128,6 +134,8 @@ func TestQBittorrentPartialInspectionOnlyPrioritizesFirstAndLastPieces(t *testin
    http.SetCookie(w, &http.Cookie{Name:"SID", Value:"test-session", Path:"/"})
    _, _ = w.Write([]byte("Ok."))
   case "/api/v2/app/version":
+  case "/api/v2/app/webapiVersion":
+   _, _ = w.Write([]byte("2.0"))
    _, _ = w.Write([]byte("v5.1.0"))
   case "/api/v2/torrents/info":
    _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash:hash, SequentialDownload:sequential, FirstLastPiecePriority:firstLast}})
@@ -178,6 +186,8 @@ func TestQBittorrentClientReauthenticatesAfterExpiredSession(t *testing.T) {
 			http.SetCookie(w, &http.Cookie{Name: "SID", Value: session, Path: "/"})
 			_, _ = w.Write([]byte("Ok."))
 		case "/api/v2/app/version":
+  case "/api/v2/app/webapiVersion":
+   _, _ = w.Write([]byte("2.0"))
 			_, _ = w.Write([]byte("v5.2.0"))
 		case "/api/v2/torrents/info":
 			cookie, err := r.Cookie("SID")
@@ -214,6 +224,8 @@ func TestQBittorrentRestoreDiscardsSnapshotOnlyWhenTorrentIsDefinitelyGone(t *te
    case "/api/v2/auth/login":
     _, _ = w.Write([]byte("Ok."))
    case "/api/v2/app/version":
+  case "/api/v2/app/webapiVersion":
+   _, _ = w.Write([]byte("2.0"))
     _, _ = w.Write([]byte("v5.2.0"))
    case "/api/v2/torrents/info":
     _, _ = w.Write([]byte("[]"))
@@ -235,6 +247,8 @@ func TestQBittorrentRestoreDiscardsSnapshotOnlyWhenTorrentIsDefinitelyGone(t *te
    case "/api/v2/auth/login":
     _, _ = w.Write([]byte("Ok."))
    case "/api/v2/app/version":
+  case "/api/v2/app/webapiVersion":
+   _, _ = w.Write([]byte("2.0"))
     _, _ = w.Write([]byte("v5.2.0"))
    case "/api/v2/torrents/info":
     http.Error(w, "temporary failure", http.StatusServiceUnavailable)
@@ -269,6 +283,8 @@ func TestQBittorrentStateChangeDoesNotReplayToggleAfterExpiredSession(t *testing
    http.SetCookie(w, &http.Cookie{Name:"SID", Value:session, Path:"/"})
    _, _ = w.Write([]byte("Ok."))
   case "/api/v2/app/version":
+  case "/api/v2/app/webapiVersion":
+   _, _ = w.Write([]byte("2.0"))
    _, _ = w.Write([]byte("v5.2.0"))
   case "/api/v2/torrents/info":
    mu.Lock()
@@ -328,6 +344,8 @@ func TestQBittorrentRestoreKeepsSnapshotAfterPartialNetworkFailure(t *testing.T)
   case "/api/v2/auth/login":
    _, _ = w.Write([]byte("Ok."))
   case "/api/v2/app/version":
+  case "/api/v2/app/webapiVersion":
+   _, _ = w.Write([]byte("2.0"))
    _, _ = w.Write([]byte("v5.2.0"))
   case "/api/v2/torrents/info":
    _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash:hash, SequentialDownload:sequential, FirstLastPiecePriority:firstLast}})
@@ -380,6 +398,8 @@ func TestQBittorrentAmbiguousToggleResponseRestoresOriginalStateWithoutDoubleTog
    http.SetCookie(w, &http.Cookie{Name:"SID", Value:"session", Path:"/"})
    _, _ = w.Write([]byte("Ok."))
   case "/api/v2/app/version":
+  case "/api/v2/app/webapiVersion":
+   _, _ = w.Write([]byte("2.0"))
    _, _ = w.Write([]byte("v5.2.0"))
   case "/api/v2/torrents/info":
    stateMu.Lock()
