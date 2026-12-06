@@ -217,6 +217,9 @@ func parseMP4SampleDescriptions(data []byte, track *mediaTrackMetadata) error {
 		return errMetadataIncomplete
 	}
 	entryCount := binary.BigEndian.Uint32(data[4:8])
+	if entryCount == 0 {
+		return errMetadataIncomplete
+	}
 	offset := 8
 	for i := uint32(0); i < entryCount; i++ {
 		entry, err := readMP4Box(data, offset)
@@ -252,6 +255,9 @@ func parseMP4SampleDescriptions(data []byte, track *mediaTrackMetadata) error {
 			}
 		}
 		offset = entry.end
+	}
+	if offset != len(data) {
+		return errMalformedEBML
 	}
 	return nil
 }
