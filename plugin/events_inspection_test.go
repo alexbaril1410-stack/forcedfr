@@ -238,7 +238,16 @@ func TestDecisionResumesFromPersistedExtractedMetadataAfterRestart(t *testing.T)
 	if !ok || saved.Status != "metadata_extracted" || len(saved.Metadata.Tracks) != 3 {
 		t.Fatalf("reloaded extraction = %+v, found=%v", saved, ok)
 	}
-	if err := evaluatePersistedMetadata(context.Background(), nil, restarted, saved); err != nil {
+	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "unexpected API action in observe mode", http.StatusInternalServerError)
+	}))
+	defer apiServer.Close()
+	api, err := newHolyArrsClient(apiServer.URL, "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := pluginEvent{Event: "download.grab", ID: record.EventID}
+	if err := handlePluginEvent(context.Background(), event, api, nil, nil, restarted, newTorrentOptionStore(dataDir)); err != nil {
 		t.Fatal(err)
 	}
 	decided, ok := restarted.get(record.Hash)
