@@ -338,6 +338,7 @@ func TestDownloadGrabPipelineEnforceRejectAndReviewAcrossRestart(t *testing.T) {
 
 			active := true
 			paused := false
+			qbitAvailable := false // First delivery encounters a temporary qBittorrent outage.
 			removeCalls, pauseCalls := 0, 0
 			holy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
@@ -376,6 +377,10 @@ func TestDownloadGrabPipelineEnforceRejectAndReviewAcrossRestart(t *testing.T) {
 				case "/api/v2/app/webapiVersion":
 					_, _ = w.Write([]byte("2.0"))
 				case "/api/v2/torrents/info":
+					if !qbitAvailable {
+						http.Error(w, "temporarily unavailable", http.StatusServiceUnavailable)
+						return
+					}
 					_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
 						Hash: hash, Name: "Film", SavePath: root, ContentPath: mediaPath,
 						Size: int64(len(mediaBytes)), Progress: 1, FirstLastPiecePriority: firstLast,
@@ -417,21 +422,19 @@ func TestDownloadGrabPipelineEnforceRejectAndReviewAcrossRestart(t *testing.T) {
 			readPluginEvents(context.Background(), bytes.NewReader(append(line, '\n')), checkpoint, api, qb, pending, paths, inspections, optionStore)
 
 			if checkpoint.last() != event.ID { t.Fatalf("checkpoint = %d, want %d", checkpoint.last(), event.ID) }
-			if got := pending.list(); len(got) != 0 { t.Fatalf("completed event remains pending: %+v", got) }
-			record, ok := inspections.get(hash)
-			if !ok { t.Fatal("decision record was not persisted") }
-			if record.Decision != scenario.wantDecision || record.Status != scenario.wantStatus {
-				t.Fatalf("decision record = %+v, want %s/%s", record, scenario.wantStatus, scenario.wantDecision)
+			if got := pending.list(); len(got) != 1 || got[0].ID != event.ID {
+				t.Fatalf("grab was not retained after temporary qBittorrent outage: %+v", got)
 			}
-			if firstLast || len(optionStore.list()) != 0 {
-				t.Fatalf("qBittorrent settings were not restored: firstLast=%v snapshots=%+v", firstLast, optionStore.list())
+			if _, ok := inspections.get(hash); ok {
+				t.Fatal("inspection decision was persisted while qBittorrent was unavailable")
 			}
-			if removeCalls != scenario.wantRemove || pauseCalls != scenario.wantPause {
-				t.Fatalf("HolyArrs actions remove=%d pause=%d, want %d/%d", removeCalls, pauseCalls, scenario.wantRemove, scenario.wantPause)
+			if removeCalls != 0 || pauseCalls != 0 {
+				t.Fatalf("remote action occurred during outage: remove=%d pause=%d", removeCalls, pauseCalls)
 			}
 
 			// Reload every durable store and recreate both API clients, as on a
-			// process restart. Replaying the same grab must not repeat actions.
+			// process restart. The independent pending queue must retry the grab
+			// even though its event ID has already been checkpointed.
 			reloadedInspections := newInspectionStore(dataDir)
 			if err := reloadedInspections.load(); err != nil { t.Fatal(err) }
 			reloadedOptions := newTorrentOptionStore(dataDir)
@@ -444,8 +447,24 @@ func TestDownloadGrabPipelineEnforceRejectAndReviewAcrossRestart(t *testing.T) {
 			if err != nil { t.Fatal(err) }
 			qb, err = newQBittorrentClient(qbit.URL, "user", "pass")
 			if err != nil { t.Fatal(err) }
+			qbitAvailable = true
+			processPendingGrabEvents(context.Background(), reloadedPending, api, qb, paths, reloadedInspections, reloadedOptions)
+			if got := reloadedPending.list(); len(got) != 0 {
+				t.Fatalf("pending grab was not drained after qBittorrent recovered: %+v", got)
+			}
+			record, ok := reloadedInspections.get(hash)
+			if !ok { t.Fatal("decision record was not persisted after recovery") }
+			if record.Decision != scenario.wantDecision || record.Status != scenario.wantStatus {
+				t.Fatalf("recovered decision = %+v, want %s/%s", record, scenario.wantStatus, scenario.wantDecision)
+			}
+			if firstLast || len(reloadedOptions.list()) != 0 {
+				t.Fatalf("qBittorrent settings were not restored: firstLast=%v snapshots=%+v", firstLast, reloadedOptions.list())
+			}
+			if removeCalls != scenario.wantRemove || pauseCalls != scenario.wantPause {
+				t.Fatalf("recovered HolyArrs actions remove=%d pause=%d, want %d/%d", removeCalls, pauseCalls, scenario.wantRemove, scenario.wantPause)
+			}
 			if err := handlePluginEvent(context.Background(), event, api, qb, paths, reloadedInspections, reloadedOptions); err != nil {
-				t.Fatalf("replay grab after restart: %v", err)
+				t.Fatalf("replay completed grab after restart: %v", err)
 			}
 			if removeCalls != scenario.wantRemove || pauseCalls != scenario.wantPause {
 				t.Fatalf("replay repeated remote action: remove=%d pause=%d", removeCalls, pauseCalls)
