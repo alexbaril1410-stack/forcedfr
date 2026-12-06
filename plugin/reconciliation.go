@@ -26,7 +26,7 @@ func queueMissedDownloadRecovery(ctx context.Context, api *holyArrsClient, pendi
  if err != nil {
   return fmt.Errorf("read active HolyArrs downloads for missed-event recovery after %d: %w", after, err)
  }
- if len(rows) >= maxMissedRecoveryDownloads {
+ if len(rows) > maxMissedRecoveryDownloads {
   return fmt.Errorf("HolyArrs download inventory reached its %d-row safety limit; keeping full reconciliation pending", maxMissedRecoveryDownloads)
  }
 
