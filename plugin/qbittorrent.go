@@ -10,6 +10,7 @@ import (
  "net/http"
  "net/http/cookiejar"
  "net/url"
+ "strconv"
  "strings"
  "sync"
  "time"
@@ -33,6 +34,7 @@ type qBittorrentClient struct {
  mu sync.Mutex
  loggedIn bool
  version string
+ webAPIVersion string
 }
 
 type qBittorrentFile struct {
@@ -146,11 +148,32 @@ func (c *qBittorrentClient) ensureLogin(ctx context.Context) error {
  loginReply := strings.TrimSpace(string(body))
  if loginReply != "" && loginReply != "Ok." { return fmt.Errorf("qBittorrent refused the Web API sign-in") }
  version, err := c.request(ctx, http.MethodGet, "/api/v2/app/version", nil, "")
- if err != nil { return err }
+ if err != nil { return fmt.Errorf("read qBittorrent version: %w", err) }
  c.version = strings.TrimSpace(string(version))
  if c.version == "" { return fmt.Errorf("qBittorrent returned an empty version") }
+ apiVersion, err := c.request(ctx, http.MethodGet, "/api/v2/app/webapiVersion", nil, "")
+ if err != nil { return fmt.Errorf("read qBittorrent Web API version: %w", err) }
+ c.webAPIVersion = strings.TrimSpace(string(apiVersion))
+ if err := validateQBittorrentWebAPIVersion(c.webAPIVersion); err != nil { return err }
  c.loggedIn = true
  return nil
+}
+
+func validateQBittorrentWebAPIVersion(raw string) error {
+	parts := strings.Split(strings.TrimSpace(raw), ".")
+	if len(parts) < 2 || len(parts) > 3 {
+		return fmt.Errorf("qBittorrent returned an unsupported Web API version")
+	}
+	major, err := strconv.Atoi(parts[0])
+	if err != nil || major < 2 {
+		return fmt.Errorf("qBittorrent Web API version %q is below the required 2.0 capability level", raw)
+	}
+	for _, part := range parts[1:] {
+		if _, err := strconv.Atoi(part); err != nil {
+			return fmt.Errorf("qBittorrent returned an invalid Web API version")
+		}
+	}
+	return nil
 }
 
 func (c *qBittorrentClient) torrentByHash(ctx context.Context, hash string) (qBittorrentTorrent, error) {
