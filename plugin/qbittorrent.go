@@ -17,6 +17,7 @@ import (
 )
 
 var ErrQBittorrentTorrentNotFound = errors.New("qBittorrent torrent was not found")
+var ErrQBittorrentTorrentChanging = errors.New("qBittorrent torrent changed during inspection")
 
 type qBittorrentHTTPError struct {
 	StatusCode int
@@ -254,6 +255,80 @@ func (c *qBittorrentClient) torrentPieceStates(ctx context.Context, hash string)
  var states []int
  if err := json.Unmarshal(body, &states); err != nil { return nil, fmt.Errorf("decode qBittorrent piece states: %w", err) }
  return states, nil
+}
+
+
+type qBittorrentInspectionSnapshot struct {
+	Torrent qBittorrentTorrent
+	Files []qBittorrentFile
+	Properties qBittorrentTorrentProperties
+	PieceStates []int
+}
+
+const qBittorrentInspectionSnapshotAttempts = 3
+
+func sameQBittorrentTorrentIdentity(a, b qBittorrentTorrent) bool {
+	return strings.EqualFold(a.Hash, b.Hash) &&
+		a.Size == b.Size &&
+		a.SavePath == b.SavePath &&
+		a.ContentPath == b.ContentPath
+}
+
+func sameQBittorrentFileLayout(a, b []qBittorrentFile) bool {
+	if len(a) != len(b) { return false }
+	for i := range a {
+		if a[i].Index != b[i].Index || a[i].Name != b[i].Name || a[i].Size != b[i].Size ||
+			len(a[i].PieceRange) != len(b[i].PieceRange) { return false }
+		for j := range a[i].PieceRange {
+			if a[i].PieceRange[j] != b[i].PieceRange[j] { return false }
+		}
+	}
+	return true
+}
+
+// inspectionSnapshot reads the torrent's file layout, piece geometry and piece
+// states as one logical snapshot. qBittorrent updates these endpoints separately,
+// so a torrent can complete, move, or expose a new piece-state array between
+// requests. Inconsistent observations are retried; they are never interpreted
+// as missing media tracks or used to make a destructive decision.
+func (c *qBittorrentClient) inspectionSnapshot(ctx context.Context, hash string, expectedTorrent qBittorrentTorrent, expectedFiles []qBittorrentFile) (qBittorrentInspectionSnapshot, error) {
+	var lastErr error
+	for attempt := 0; attempt < qBittorrentInspectionSnapshotAttempts; attempt++ {
+		if err := ctx.Err(); err != nil { return qBittorrentInspectionSnapshot{}, err }
+		before, err := c.torrentByHash(ctx, hash)
+		if err != nil { return qBittorrentInspectionSnapshot{}, fmt.Errorf("verify torrent before reading inspection snapshot: %w", err) }
+		if !sameQBittorrentTorrentIdentity(expectedTorrent, before) {
+			lastErr = ErrQBittorrentTorrentChanging
+		} else {
+			files, filesErr := c.torrentFiles(ctx, hash)
+			properties, propertiesErr := c.torrentProperties(ctx, hash)
+			states, statesErr := c.torrentPieceStates(ctx, hash)
+			if filesErr != nil { return qBittorrentInspectionSnapshot{}, fmt.Errorf("read inspection file layout: %w", filesErr) }
+			if propertiesErr != nil { return qBittorrentInspectionSnapshot{}, fmt.Errorf("read inspection piece geometry: %w", propertiesErr) }
+			if statesErr != nil { return qBittorrentInspectionSnapshot{}, fmt.Errorf("read inspection piece states: %w", statesErr) }
+			after, afterErr := c.torrentByHash(ctx, hash)
+			if afterErr != nil { return qBittorrentInspectionSnapshot{}, fmt.Errorf("verify torrent after reading inspection snapshot: %w", afterErr) }
+			stable := sameQBittorrentTorrentIdentity(before, after) &&
+				sameQBittorrentTorrentIdentity(expectedTorrent, after) &&
+				sameQBittorrentFileLayout(expectedFiles, files) &&
+				len(files) > 0 && properties.PiecesNum == len(states)
+			if stable {
+				return qBittorrentInspectionSnapshot{Torrent: after, Files: files, Properties: properties, PieceStates: states}, nil
+			}
+			lastErr = ErrQBittorrentTorrentChanging
+		}
+		if attempt+1 < qBittorrentInspectionSnapshotAttempts {
+			timer := time.NewTimer(100 * time.Millisecond)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return qBittorrentInspectionSnapshot{}, ctx.Err()
+			case <-timer.C:
+			}
+		}
+	}
+	if lastErr == nil { lastErr = ErrQBittorrentTorrentChanging }
+	return qBittorrentInspectionSnapshot{}, fmt.Errorf("%w after %d consistent-read attempts", lastErr, qBittorrentInspectionSnapshotAttempts)
 }
 
 func filePieceRangeDownloaded(states []int, file qBittorrentFile) bool {
