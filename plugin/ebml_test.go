@@ -143,3 +143,18 @@ func TestReadEBMLElementRejectsInvalidVINTMarker(t *testing.T) {
 		t.Fatalf("error = %v, want errMetadataIncomplete", err)
 	}
 }
+
+
+func TestParseEBMLTrackEntryRequiresTypeAndCodec(t *testing.T) {
+	for name, data := range map[string][]byte{
+		"missing type": ebmlElementBytes(0xAE, ebmlElementBytes(0x86, []byte("A_AAC"))),
+		"missing codec": ebmlElementBytes(0xAE, ebmlElementBytes(0x83, []byte{2})),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := parseEBMLTrackEntry(data[2:])
+			if !errors.Is(err, errMetadataIncomplete) {
+				t.Fatalf("error = %v, want errMetadataIncomplete", err)
+			}
+		})
+	}
+}
