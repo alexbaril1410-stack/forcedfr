@@ -323,15 +323,11 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 		if err := qbit.preparePartialInspection(ctx, matched.Hash, optionStore); err != nil {
 			return fmt.Errorf("prepare safe partial inspection: %w", err)
 		}
-		properties, err := qbit.torrentProperties(ctx, matched.Hash)
+		snapshot, err := qbit.inspectionSnapshot(ctx, matched.Hash, torrent, files)
 		if err != nil {
-			return fmt.Errorf("read qBittorrent torrent piece geometry: %w", err)
+			return fmt.Errorf("read a consistent qBittorrent inspection snapshot; retrying grab later: %w", err)
 		}
-		states, err := qbit.torrentPieceStates(ctx, matched.Hash)
-		if err != nil {
-			return fmt.Errorf("read qBittorrent piece states: %w", err)
-		}
-		metadata, readBytes, err := inspectMediaFile(root, relativeName, states, files, mainVideo, properties, 16<<20)
+		metadata, readBytes, err := inspectMediaFile(root, relativeName, snapshot.PieceStates, snapshot.Files, mainVideo, snapshot.Properties, 16<<20)
 		if err != nil {
 			if errors.Is(err, errMetadataIncomplete) || errors.Is(err, errMediaFileNotReady) {
 				return fmt.Errorf("waiting for enough verified media bytes: %w", err)
