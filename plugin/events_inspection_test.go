@@ -206,3 +206,43 @@ func TestGrabRetryAppliesSavedDecisionEvenWhenDownloadIsNoLongerActive(t *testin
 		t.Fatalf("saved decision = %+v, found=%v", saved, ok)
 	}
 }
+
+func TestDecisionResumesFromPersistedExtractedMetadataAfterRestart(t *testing.T) {
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "observe")
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_REQUIRED_AUDIO_LANGUAGES", "fra")
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_REQUIRED_FORCED_SUBTITLE_LANGUAGES", "fra")
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_OPENAI_API_KEY", "")
+
+	dataDir := t.TempDir()
+	store := newInspectionStore(dataDir)
+	record := inspectionRecord{
+		EventID: 91, DownloadID: 42, TitleID: 123, Hash: "restart-metadata",
+		Status: "metadata_extracted",
+		Metadata: mediaMetadata{Container: "matroska", Tracks: []mediaTrackMetadata{
+			{Number: 1, Type: 1, CodecID: "V_MPEG4/ISO/AVC"},
+			{Number: 2, Type: 2, CodecID: "A_AAC", Language: "fra"},
+			{Number: 3, Type: 17, CodecID: "S_TEXT/UTF8", Language: "fra", Forced: true, ForcedKnown: true},
+		}},
+	}
+	if err := store.put(record); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate a process restart after extraction was durably saved but before
+	// the decision engine had started.
+	restarted := newInspectionStore(dataDir)
+	if err := restarted.load(); err != nil {
+		t.Fatal(err)
+	}
+	saved, ok := restarted.get(record.Hash)
+	if !ok || saved.Status != "metadata_extracted" || len(saved.Metadata.Tracks) != 3 {
+		t.Fatalf("reloaded extraction = %+v, found=%v", saved, ok)
+	}
+	if err := evaluatePersistedMetadata(context.Background(), nil, restarted, saved); err != nil {
+		t.Fatal(err)
+	}
+	decided, ok := restarted.get(record.Hash)
+	if !ok || decided.Status != "metadata_ready" || decided.Decision != decisionPass || decided.ActionState != "not_required" {
+		t.Fatalf("resumed decision = %+v, found=%v", decided, ok)
+	}
+}
