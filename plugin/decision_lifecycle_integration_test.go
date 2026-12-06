@@ -249,3 +249,79 @@ func TestReviewPauseLostResponseDoesNotClaimManualResumeOwnership(t *testing.T) 
 		t.Fatalf("pause endpoint calls = %d, want exactly 1", pauseCalls)
 	}
 }
+
+
+func TestGrabRecoveryAppliesPersistedMetadataReadyDecisionAfterRestart(t *testing.T) {
+	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "enforce")
+
+	active := true
+	removeCalls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/downloads/view":
+			state := "downloading"
+			if !active {
+				state = "removed"
+			}
+			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{
+				Downloads: []holyArrsDownload{{ID: 42, Active: active, State: state}},
+			})
+		case "/api/v1/downloads/42/remove":
+			removeCalls++
+			active = false
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	api, err := newHolyArrsClient(server.URL, "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dataDir := t.TempDir()
+	store := newInspectionStore(dataDir)
+	record := inspectionRecord{
+		EventID: 77, DownloadID: 42, TitleID: 7, Hash: "metadata-ready-before-action",
+		Status: "metadata_ready", Decision: decisionReject, ActionState: "pending",
+	}
+	if err := store.put(record); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate a process restart after metadata_ready was durably written,
+	// but before the corresponding HolyArrs action was applied.
+	reloaded := newInspectionStore(dataDir)
+	if err := reloaded.load(); err != nil {
+		t.Fatal(err)
+	}
+	persisted, ok := reloaded.get(record.Hash)
+	if !ok || persisted.Status != "metadata_ready" || persisted.ActionState != "pending" {
+		t.Fatalf("reloaded inspection = %+v, exists=%v; want metadata_ready/pending", persisted, ok)
+	}
+
+	ev := pluginEvent{Event: "download.grab", ID: record.EventID}
+	if err := handlePluginEvent(context.Background(), ev, api, nil, nil, reloaded, newTorrentOptionStore(dataDir)); err != nil {
+		t.Fatalf("recover saved decision from grab event: %v", err)
+	}
+	applied, ok := reloaded.get(record.Hash)
+	if !ok || applied.ActionState != "applied" {
+		t.Fatalf("recovered action state = %+v, exists=%v; want applied", applied, ok)
+	}
+	if removeCalls != 1 {
+		t.Fatalf("HolyArrs remove calls = %d, want 1", removeCalls)
+	}
+
+	// Replaying the same grab after another restart must not repeat the action.
+	restartedAgain := newInspectionStore(dataDir)
+	if err := restartedAgain.load(); err != nil {
+		t.Fatal(err)
+	}
+	if err := handlePluginEvent(context.Background(), ev, api, nil, nil, restartedAgain, newTorrentOptionStore(dataDir)); err != nil {
+		t.Fatalf("replay completed grab after second restart: %v", err)
+	}
+	if removeCalls != 1 {
+		t.Fatalf("HolyArrs remove calls after replay = %d, want still 1", removeCalls)
+	}
+}
