@@ -331,6 +331,25 @@ func (c *qBittorrentClient) inspectionSnapshot(ctx context.Context, hash string,
 	return qBittorrentInspectionSnapshot{}, fmt.Errorf("%w after %d consistent-read attempts", lastErr, qBittorrentInspectionSnapshotAttempts)
 }
 
+
+func reconcileMissingTorrentSnapshots(ctx context.Context, client *qBittorrentClient, store *torrentOptionStore) error {
+	if client == nil || store == nil { return nil }
+	var failures []error
+	for _, snapshot := range store.list() {
+		_, err := client.torrentByHash(ctx, snapshot.Hash)
+		if errors.Is(err, ErrQBittorrentTorrentNotFound) {
+			if restoreErr := client.restorePartialInspection(ctx, snapshot.Hash, store); restoreErr != nil {
+				failures = append(failures, fmt.Errorf("clean snapshot for missing torrent %s: %w", snapshot.Hash, restoreErr))
+			}
+			continue
+		}
+		if err != nil {
+			failures = append(failures, fmt.Errorf("verify torrent snapshot %s: %w", snapshot.Hash, err))
+		}
+	}
+	return errors.Join(failures...)
+}
+
 func filePieceRangeDownloaded(states []int, file qBittorrentFile) bool {
  if len(file.PieceRange) != 2 { return false }
  start, end := file.PieceRange[0], file.PieceRange[1]
