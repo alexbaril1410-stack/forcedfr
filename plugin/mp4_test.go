@@ -140,3 +140,17 @@ func TestParseMP4MetadataSupportsVersionOneMovieHeader(t *testing.T) {
 		t.Fatalf("duration = %v, want 300", got.DurationSeconds)
 	}
 }
+
+
+func TestParseMP4SampleDescriptionsRejectsEmptyAndTrailingData(t *testing.T) {
+	if err := parseMP4SampleDescriptions(make([]byte, 8), &mediaTrackMetadata{Type: 1}); !errors.Is(err, errMetadataIncomplete) {
+		t.Fatalf("empty stsd error = %v, want errMetadataIncomplete", err)
+	}
+	stsd := make([]byte, 8)
+	binary.BigEndian.PutUint32(stsd[4:8], 1)
+	stsd = append(stsd, mp4BoxBytes("avc1", make([]byte, 78))...)
+	stsd = append(stsd, 0xFF)
+	if err := parseMP4SampleDescriptions(stsd, &mediaTrackMetadata{Type: 1}); !errors.Is(err, errMalformedEBML) {
+		t.Fatalf("trailing stsd data error = %v, want errMalformedEBML", err)
+	}
+}
