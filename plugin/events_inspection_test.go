@@ -134,7 +134,7 @@ func TestDownloadGrabPipelineRecoversAfterRestartAndPersistsMatroskaMetadata(t *
 	}
 	// Exercise the real stdin event reader: the first inspection cannot read
 	// metadata yet, so it must persist the grab before advancing its checkpoint.
-	readPluginEvents(context.Background(), bytes.NewReader(append(encodedEvent, '\\n')), checkpoint, api, qb, pending, paths, inspections, optionStore)
+	readPluginEvents(context.Background(), bytes.NewReader(append(encodedEvent, '\n')), checkpoint, api, qb, pending, paths, inspections, optionStore)
 	if checkpoint.last() != event.ID {
 		t.Fatalf("event checkpoint = %d, want %d", checkpoint.last(), event.ID)
 	}
