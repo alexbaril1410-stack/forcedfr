@@ -123,6 +123,13 @@ func (c *qBittorrentClient) requestWithReauth(ctx context.Context, method, path 
 	c.mu.Lock()
 	c.loggedIn = false
 	c.mu.Unlock()
+	// Never replay a state-changing request after an authentication error.
+	// qBittorrent toggle endpoints are not idempotent: the server may have
+	// applied the toggle before the response was lost or rejected. Let the
+	// caller's next read reconcile the actual remote state before retrying.
+	if method != http.MethodGet && method != http.MethodHead {
+		return nil, err
+	}
 	if loginErr := c.ensureLogin(ctx); loginErr != nil {
 		return nil, errors.Join(err, fmt.Errorf("re-authenticate qBittorrent session: %w", loginErr))
 	}
