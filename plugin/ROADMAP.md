@@ -70,7 +70,7 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Détecter la disponibilité réelle des octets avant toute lecture et borner les lectures aux seuls octets garantis par les pièces téléchargées (tests CI réussis).
 - [x] Ajouter un lecteur de préfixe qui vérifie le volume autorisé, les chemins relatifs, les liens symboliques et la taille réelle du fichier avant lecture (tests CI réussis).
 - [x] Ajouter un parseur EBML/Matroska borné qui sait extraire les pistes audio, sous-titres et vidéo, leurs langues, codecs, drapeaux forcé/par défaut, dimensions, audio et premières informations HDR ; gérer les préfixes incomplets (tests CI réussis).
-- [ ] Analyser les métadonnées MP4 et les boîtes `moov` situées en fin de fichier.
+- [x] Analyser les métadonnées MP4 et les boîtes `moov` situées en fin de fichier : extraction depuis préfixe/suffixe vérifiés, tailles de boîtes standard/étendues/à taille zéro, en-têtes `mvhd` version 0/1 et tests de troncature (CI réussie).
 - [x] Ajouter un parseur ISO BMFF/MP4 capable de trouver `moov` dans un préfixe ou un suffixe vérifié, y compris lorsque `moov` est placé en fin de fichier (tests CI réussis).
 - [x] Extraire les pistes audio, vidéo et sous-titres Matroska/MP4, les langues, codecs, drapeaux forced lorsqu'ils sont explicitement signalés, dimensions, canaux audio, informations couleur HDR et indicateurs Dolby Vision pris en charge (tests CI réussis ; les cas non documentés restent inconnus plutôt que supposés).
 - [x] Distinguer « piste absente » (liste de pistes complète) de « métadonnées pas encore disponibles » (préfixe incomplet et reprise ultérieure).
