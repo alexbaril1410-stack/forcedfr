@@ -39,7 +39,7 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Décoder la réponse de `/api/v1/downloads/view` et lire les lignes de téléchargements actives.
 - [x] Corréler `download.grab` à une ligne active par titre et, pour les séries, par identifiants de Slots ; refuser les correspondances multiples (tests CI réussis).
 - [x] Ajouter une première réconciliation périodique de la liste des téléchargements actifs et une file persistante de reprises `download.grab` (tests CI réussis ; reconstruction complète des événements perdus encore à faire).
-- [ ] Tester les cas de redémarrage et d'événements manqués ; les événements `download.grab` en erreur temporaire sont maintenant conservés sur disque et réessayés périodiquement.
+- [x] Tester les cas de redémarrage et d'événements manqués : les événements `download.grab` en erreur temporaire sont conservés sur disque et réessayés périodiquement, même après checkpoint ; le signal HolyArrs `missed` déclenche une réconciliation durable de l'inventaire des torrents actifs et met en file les téléchargements sans inspection. L'inventaire est borné à 500 lignes utiles ; si cette limite est dépassée ou si l'API échoue, le marqueur reste actif et la réconciliation n'est pas déclarée terminée.
 
 ### Lot 2 — Connexion qBittorrent
 - [x] Implémenter l'authentification Web API et la gestion de session/cookie (test simulé et CI réussis).
