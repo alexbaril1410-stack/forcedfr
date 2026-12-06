@@ -158,3 +158,23 @@ func TestParseEBMLTrackEntryRequiresTypeAndCodec(t *testing.T) {
 		})
 	}
 }
+
+
+func TestEBMLFloatRejectsNonFiniteAndNegativeValues(t *testing.T) {
+	for name, value := range map[string]float64{
+		"NaN": math.NaN(),
+		"positive infinity": math.Inf(1),
+		"negative infinity": math.Inf(-1),
+		"negative": -1,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := ebmlFloat(ebmlFloat32Bytes(float32(value))); !errors.Is(err, errMalformedEBML) {
+				t.Fatalf("ebmlFloat() error = %v, want errMalformedEBML", err)
+			}
+		})
+	}
+	got, err := ebmlFloat(ebmlFloat32Bytes(48000))
+	if err != nil || got != 48000 {
+		t.Fatalf("valid sample rate = %v, error = %v", got, err)
+	}
+}
