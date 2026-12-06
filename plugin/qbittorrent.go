@@ -21,10 +21,17 @@ var ErrQBittorrentTorrentChanging = errors.New("qBittorrent torrent changed duri
 
 type qBittorrentHTTPError struct {
 	StatusCode int
+	Method     string
+	Endpoint   string
+	Response   string
 }
 
 func (e *qBittorrentHTTPError) Error() string {
-	return fmt.Sprintf("qBittorrent returned HTTP %d", e.StatusCode)
+	message := fmt.Sprintf("qBittorrent %s %s returned HTTP %d", e.Method, e.Endpoint, e.StatusCode)
+	if e.Response != "" {
+		message += ": " + e.Response
+	}
+	return message
 }
 
 type qBittorrentClient struct {
@@ -32,6 +39,8 @@ type qBittorrentClient struct {
  username string
  password string
  http *http.Client
+ // apiMu serializes authenticated requests so a late 403 cannot invalidate a newer session.
+ apiMu sync.Mutex
  mu sync.Mutex
  loggedIn bool
  version string
@@ -96,7 +105,12 @@ func (c *qBittorrentClient) request(ctx context.Context, method, path string, bo
  data, err := io.ReadAll(io.LimitReader(resp.Body, (4<<20)+1))
  if err != nil { return nil, fmt.Errorf("read qBittorrent response: %w", err) }
  if len(data) > 4<<20 { return nil, fmt.Errorf("qBittorrent response exceeds 4 MiB") }
- if resp.StatusCode < 200 || resp.StatusCode >= 300 { return nil, &qBittorrentHTTPError{StatusCode: resp.StatusCode} }
+ if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+  endpoint := strings.SplitN(path, "?", 2)[0]
+  response := strings.TrimSpace(string(data))
+  if len(response) > 256 { response = response[:256] }
+  return nil, &qBittorrentHTTPError{StatusCode: resp.StatusCode, Method: method, Endpoint: endpoint, Response: response}
+ }
  return data, nil
 }
 
@@ -104,6 +118,14 @@ func (c *qBittorrentClient) request(ctx context.Context, method, path string, bo
 // requestWithReauth retries an authenticated API request once after a 401/403.
 // Request bodies are buffered so state-changing form requests can be replayed.
 func (c *qBittorrentClient) requestWithReauth(ctx context.Context, method, path string, body io.Reader, contentType string) ([]byte, error) {
+	// Keep request + optional re-login + retry atomic. Concurrent requests that
+	// receive a stale 403 must not invalidate a newer qBittorrent session cookie.
+	c.apiMu.Lock()
+	defer c.apiMu.Unlock()
+	if err := c.ensureLogin(ctx); err != nil {
+		return nil, fmt.Errorf("authenticate qBittorrent API request: %w", err)
+	}
+
 	var payload []byte
 	if body != nil {
 		var err error
@@ -178,7 +200,6 @@ func validateQBittorrentWebAPIVersion(raw string) error {
 }
 
 func (c *qBittorrentClient) torrentByHash(ctx context.Context, hash string) (qBittorrentTorrent, error) {
- if err := c.ensureLogin(ctx); err != nil { return qBittorrentTorrent{}, err }
  values := url.Values{"hashes": []string{strings.ToLower(strings.TrimSpace(hash))}}
  body, err := c.requestWithReauth(ctx, http.MethodGet, "/api/v2/torrents/info?"+values.Encode(), nil, "")
  if err != nil { return qBittorrentTorrent{}, err }
@@ -191,9 +212,6 @@ func (c *qBittorrentClient) torrentByHash(ctx context.Context, hash string) (qBi
 }
 
 func (c *qBittorrentClient) torrentProperties(ctx context.Context, hash string) (qBittorrentTorrentProperties, error) {
-	if err := c.ensureLogin(ctx); err != nil {
-		return qBittorrentTorrentProperties{}, err
-	}
 	values := url.Values{"hash": []string{strings.ToLower(strings.TrimSpace(hash))}}
 	body, err := c.requestWithReauth(ctx, http.MethodGet, "/api/v2/torrents/properties?"+values.Encode(), nil, "")
 	if err != nil {
@@ -210,7 +228,6 @@ func (c *qBittorrentClient) torrentProperties(ctx context.Context, hash string) 
 }
 
 func (c *qBittorrentClient) torrentFiles(ctx context.Context, hash string) ([]qBittorrentFile, error) {
- if err := c.ensureLogin(ctx); err != nil { return nil, err }
  values := url.Values{"hash": []string{strings.ToLower(strings.TrimSpace(hash))}}
  body, err := c.requestWithReauth(ctx, http.MethodGet, "/api/v2/torrents/files?"+values.Encode(), nil, "")
  if err != nil { return nil, err }
@@ -248,7 +265,6 @@ func (c *qBittorrentClient) setFirstLastPiecePriority(ctx context.Context, hash 
 }
 
 func (c *qBittorrentClient) torrentPieceStates(ctx context.Context, hash string) ([]int, error) {
- if err := c.ensureLogin(ctx); err != nil { return nil, err }
  values := url.Values{"hash": []string{strings.ToLower(strings.TrimSpace(hash))}}
  body, err := c.requestWithReauth(ctx, http.MethodGet, "/api/v2/torrents/pieceStates?"+values.Encode(), nil, "")
  if err != nil { return nil, err }
