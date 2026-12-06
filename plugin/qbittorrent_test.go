@@ -250,3 +250,91 @@ func TestQBittorrentRestoreDiscardsSnapshotOnlyWhenTorrentIsDefinitelyGone(t *te
   if _, ok := store.get(hash); !ok { t.Fatal("snapshot must remain when qBittorrent is unavailable") }
  })
 }
+
+
+func TestQBittorrentStateChangeReauthRetriesExpiredSessionOnlyOnce(t *testing.T) {
+ const hash = "0123456789abcdef0123456789abcdef01234567"
+ loginCount, toggleRequests, appliedToggles := 0, 0, 0
+ firstLast := false
+ server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  switch r.URL.Path {
+  case "/api/v2/auth/login":
+   loginCount++
+   session := "expired"
+   if loginCount > 1 { session = "fresh" }
+   http.SetCookie(w, &http.Cookie{Name:"SID", Value:session, Path:"/"})
+   _, _ = w.Write([]byte("Ok."))
+  case "/api/v2/app/version":
+   _, _ = w.Write([]byte("v5.2.0"))
+  case "/api/v2/torrents/info":
+   _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash:hash, FirstLastPiecePriority:firstLast}})
+  case "/api/v2/torrents/toggleFirstLastPiecePrio":
+   toggleRequests++
+   cookie, err := r.Cookie("SID")
+   if err != nil || cookie.Value != "fresh" {
+    http.Error(w, "expired session", http.StatusForbidden)
+    return
+   }
+   firstLast = !firstLast
+   appliedToggles++
+   w.WriteHeader(http.StatusOK)
+  default:
+   http.NotFound(w, r)
+  }
+ }))
+ defer server.Close()
+ client, err := newQBittorrentClient(server.URL, "user", "pass")
+ if err != nil { t.Fatal(err) }
+ if err := client.setFirstLastPiecePriority(context.Background(), hash, true); err != nil { t.Fatal(err) }
+ if !firstLast || loginCount != 2 || toggleRequests != 2 || appliedToggles != 1 {
+  t.Fatalf("firstLast=%v logins=%d requests=%d applied=%d; expected one successful toggle after re-auth", firstLast, loginCount, toggleRequests, appliedToggles)
+ }
+}
+
+func TestQBittorrentRestoreKeepsSnapshotAfterPartialNetworkFailure(t *testing.T) {
+ const hash = "0123456789abcdef0123456789abcdef01234567"
+ sequential, firstLast := true, true
+ failFirstLast := true
+ server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  switch r.URL.Path {
+  case "/api/v2/auth/login":
+   _, _ = w.Write([]byte("Ok."))
+  case "/api/v2/app/version":
+   _, _ = w.Write([]byte("v5.2.0"))
+  case "/api/v2/torrents/info":
+   _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{Hash:hash, SequentialDownload:sequential, FirstLastPiecePriority:firstLast}})
+  case "/api/v2/torrents/toggleSequentialDownload":
+   sequential = !sequential
+   w.WriteHeader(http.StatusOK)
+  case "/api/v2/torrents/toggleFirstLastPiecePrio":
+   if failFirstLast {
+    http.Error(w, "temporary network-side failure", http.StatusServiceUnavailable)
+    return
+   }
+   firstLast = !firstLast
+   w.WriteHeader(http.StatusOK)
+  default:
+   http.NotFound(w, r)
+  }
+ }))
+ defer server.Close()
+ client, err := newQBittorrentClient(server.URL, "user", "pass")
+ if err != nil { t.Fatal(err) }
+ store := newTorrentOptionStore(t.TempDir())
+ if err := store.put(torrentOptionSnapshot{Hash:hash, SequentialDownload:false, FirstLastPiecePriority:false}); err != nil { t.Fatal(err) }
+
+ if err := client.restorePartialInspection(context.Background(), hash, store); err == nil {
+  t.Fatal("expected restoration to report the temporary first/last priority failure")
+ }
+ if sequential || !firstLast {
+  t.Fatalf("partial restoration state sequential=%v firstLast=%v", sequential, firstLast)
+ }
+ if _, ok := store.get(hash); !ok { t.Fatal("snapshot must remain after partial restoration") }
+
+ // The next reconciliation must be safe: it observes the already-restored
+ // sequential setting, retries only the outstanding toggle, then clears snapshot.
+ failFirstLast = false
+ if err := client.restorePartialInspection(context.Background(), hash, store); err != nil { t.Fatal(err) }
+ if sequential || firstLast { t.Fatalf("settings were not fully restored: %v %v", sequential, firstLast) }
+ if _, ok := store.get(hash); ok { t.Fatal("snapshot should be cleared only after full restoration") }
+}
