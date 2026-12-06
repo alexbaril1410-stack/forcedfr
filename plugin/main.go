@@ -202,11 +202,18 @@ func main() {
 			} else if count := recordManuallyResumedReviews(inspections, resumedRows); count > 0 {
 				log.Printf("recorded %d manually resumed REVIEW download(s)", count)
 			}
+			processPendingGrabEvents(ctx, pending, api, qbit, cfg.pathResolver, inspections, optionStore)
+			if required, _ := state.reconciliationRequired(); required {
+				if err := queueMissedDownloadRecovery(reconcileCtx, api, pending, inspections, state); err != nil {
+					log.Printf("full reconciliation after missed HolyArrs events will be retried: %v", err)
+				} else {
+					processPendingGrabEvents(ctx, pending, api, qbit, cfg.pathResolver, inspections, optionStore)
+				}
+			}
 			pendingEventIDs := make(map[int64]bool)
 			for _, ev := range pending.list() {
 				pendingEventIDs[ev.ID] = true
 			}
-			processPendingGrabEvents(ctx, pending, api, qbit, cfg.pathResolver, inspections, optionStore)
 			for _, record := range inspections.list() {
 				if pendingEventIDs[record.EventID] {
 					continue
