@@ -26,7 +26,7 @@ func TestPendingGrabIsRetriedAfterCheckpointAndRestart(t *testing.T) {
  if err := pending.load(); err != nil { t.Fatal(err) }
  // A temporary startup/API failure is recorded by the real event reader:
  // the grab is durably queued, while the stream checkpoint still advances.
- readPluginEvents(context.Background(), strings.NewReader(string(encoded)+"\\n"), checkpoint, nil, nil, pending, nil, inspections, newTorrentOptionStore(dir))
+ readPluginEvents(context.Background(), strings.NewReader(string(encoded)+"\n"), checkpoint, nil, nil, pending, nil, inspections, newTorrentOptionStore(dir))
  if checkpoint.last() != 101 { t.Fatalf("checkpoint = %d, want 101", checkpoint.last()) }
  if got := pending.list(); len(got) != 1 || got[0].ID != 101 { t.Fatalf("failed grab was not durably queued: %+v", got) }
 
