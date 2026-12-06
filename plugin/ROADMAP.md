@@ -44,7 +44,7 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 ### Lot 2 — Connexion qBittorrent
 - [x] Implémenter l'authentification Web API et la gestion de session/cookie (test simulé et CI réussis).
 - [x] Lire la version de qBittorrent et retrouver un torrent par son empreinte (test simulé et CI réussis).
-- [ ] Vérifier les capacités disponibles selon la version installée et lire la version de l'API Web.
+- [x] Lire `app/webapiVersion`, valider le niveau minimal API 2.0 avant de marquer la session qBittorrent comme connectée, et couvrir les versions valides, anciennes et malformées par tests CI réussis. Les capacités propres aux endpoints sont ensuite vérifiées à leur première utilisation ; aucune fonction non confirmée n'est supposée disponible.
 - [x] Ajouter et valider les correspondances entre chemins qBittorrent et volumes autorisés (tests unitaires et CI réussis).
 - [x] Lire les informations torrent et les fichiers (tailles, progression, priorités, disponibilité et plages de pièces) ainsi que l'état de chaque pièce (tests CI réussis).
 - [ ] Mettre en place une réconciliation tolérante aux changements d'état.
