@@ -56,3 +56,10 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
           GOARM: ${{ matrix.goarm }}
         run: go build -trimpath -ldflags="-s -w" -o /tmp/forced-detect .
+      - name: Upload developer build
+        uses: actions/upload-artifact@v4
+        with:
+          name: forced-detect-linux-${{ matrix.goarch }}${{ matrix.goarm }}
+          path: /tmp/forced-detect
+          if-no-files-found: error
+          retention-days: 7
