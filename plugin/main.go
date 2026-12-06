@@ -186,10 +186,14 @@ func main() {
 			log.Print("stopping")
 			return
 		case <-ticker.C:
+			reconcileCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+			if err := reconcileMissingTorrentSnapshots(reconcileCtx, qbit, optionStore); err != nil {
+				log.Printf("qBittorrent snapshot reconciliation will be retried: %v", err)
+			}
 			if api == nil {
+				cancel()
 				continue
 			}
-			reconcileCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 			active, err := api.reconcile(reconcileCtx)
 			if err != nil {
 				cancel()
@@ -197,9 +201,6 @@ func main() {
 				continue
 			}
 			log.Printf("HolyArrs reconciliation: %d active torrent download(s)", active)
-			if err := reconcileMissingTorrentSnapshots(reconcileCtx, qbit, optionStore); err != nil {
-				log.Printf("qBittorrent snapshot reconciliation will be retried: %v", err)
-			}
 			if resumedRows, rowsErr := api.downloads(reconcileCtx); rowsErr != nil {
 				log.Printf("could not verify manually resumed REVIEW downloads: %v", rowsErr)
 			} else if count := recordManuallyResumedReviews(inspections, resumedRows); count > 0 {
