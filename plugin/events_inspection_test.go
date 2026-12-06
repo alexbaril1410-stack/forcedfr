@@ -172,6 +172,15 @@ func TestDownloadGrabPipelineRecoversAfterRestartAndPersistsMatroskaMetadata(t *
 	if _, ok := optionStore.get(hash); !ok {
 		t.Fatal("qBittorrent option snapshot was lost across restart")
 	}
+	// Recreate both HTTP clients as the real plugin process would after restart.
+	api, err = newHolyArrsClient(holyArrs.URL, "holy-token")
+	if err != nil {
+		t.Fatalf("recreate HolyArrs client: %v", err)
+	}
+	qb, err = newQBittorrentClient(qbit.URL, "user", "pass")
+	if err != nil {
+		t.Fatalf("recreate qBittorrent client: %v", err)
+	}
 
 	pieceState = 2
 	processPendingGrabEvents(context.Background(), pending, api, qb, paths, inspections, optionStore)
