@@ -44,7 +44,7 @@ Le chemin choisi dans les permissions doit correspondre à un chemin réellement
 
 ## Développement
 
-Voir `ROADMAP.md` pour le suivi détaillé. Les tests unitaires et la vérification CI passent pour la corrélation des téléchargements, la session qBittorrent, la file de reprises et les compilations Linux amd64, arm64 et arm/v7.
+Voir `ROADMAP.md` pour le suivi détaillé. Les tests unitaires et la vérification CI passent pour la corrélation des téléchargements, la session qBittorrent, la file de reprises et les compilations Linux amd64, arm64 et arm/v7. Le plan de validation sur une vraie instance HolyArrs/qBittorrent est détaillé dans [`INTEGRATION_TEST_PLAN.md`](INTEGRATION_TEST_PLAN.md) ; il doit être exécuté en environnement isolé avant toute utilisation en production.
 
 
 ## Analyse partielle — état du développement
