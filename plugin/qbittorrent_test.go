@@ -5,6 +5,7 @@ import (
  "encoding/json"
  "net/http"
  "net/http/httptest"
+ "sync"
  "testing"
 )
 
@@ -345,6 +346,7 @@ func TestQBittorrentAmbiguousToggleResponseRestoresOriginalStateWithoutDoubleTog
  sequential, firstLast := false, false
  toggleRequests, appliedToggles := 0, 0
  dropFirstToggleResponse := true
+ var stateMu sync.Mutex
  srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
   switch r.URL.Path {
   case "/api/v2/auth/login":
@@ -353,15 +355,21 @@ func TestQBittorrentAmbiguousToggleResponseRestoresOriginalStateWithoutDoubleTog
   case "/api/v2/app/version":
    _, _ = w.Write([]byte("v5.2.0"))
   case "/api/v2/torrents/info":
-   _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
-    Hash:hash, SequentialDownload:sequential, FirstLastPiecePriority:firstLast,
-   }})
+   stateMu.Lock()
+   torrentState := qBittorrentTorrent{Hash:hash, SequentialDownload:sequential, FirstLastPiecePriority:firstLast}
+   stateMu.Unlock()
+   _ = json.NewEncoder(w).Encode([]qBittorrentTorrent{torrentState})
   case "/api/v2/torrents/toggleFirstLastPiecePrio":
+   stateMu.Lock()
    toggleRequests++
    firstLast = !firstLast
    appliedToggles++
+   dropResponse := dropFirstToggleResponse
    if dropFirstToggleResponse {
     dropFirstToggleResponse = false
+   }
+   stateMu.Unlock()
+   if dropResponse {
     hijacker, ok := w.(http.Hijacker)
     if !ok { t.Error("test server does not support connection hijacking"); return }
     conn, _, err := hijacker.Hijack()
@@ -385,9 +393,12 @@ func TestQBittorrentAmbiguousToggleResponseRestoresOriginalStateWithoutDoubleTog
  if err := client.preparePartialInspection(context.Background(), hash, store); err == nil {
   t.Fatal("expected the lost toggle response to be reported as an error")
  }
- if !firstLast { t.Fatal("simulated qBittorrent toggle was not applied") }
- if toggleRequests != 1 || appliedToggles != 1 {
-  t.Fatalf("preparation blindly retried ambiguous toggle: requests=%d applied=%d", toggleRequests, appliedToggles)
+ stateMu.Lock()
+ applied, requests, toggles := firstLast, toggleRequests, appliedToggles
+ stateMu.Unlock()
+ if !applied { t.Fatal("simulated qBittorrent toggle was not applied") }
+ if requests != 1 || toggles != 1 {
+  t.Fatalf("preparation blindly retried ambiguous toggle: requests=%d applied=%d", requests, toggles)
  }
  snapshot, ok := store.get(hash)
  if !ok || snapshot.FirstLastPiecePriority {
@@ -399,11 +410,15 @@ func TestQBittorrentAmbiguousToggleResponseRestoresOriginalStateWithoutDoubleTog
  if err := client.restorePartialInspection(context.Background(), hash, store); err != nil {
   t.Fatal(err)
  }
- if sequential || firstLast {
-  t.Fatalf("original qBittorrent settings were not restored: sequential=%v firstLast=%v", sequential, firstLast)
+ stateMu.Lock()
+ finalSequential, finalFirstLast := sequential, firstLast
+ requests, toggles = toggleRequests, appliedToggles
+ stateMu.Unlock()
+ if finalSequential || finalFirstLast {
+  t.Fatalf("original qBittorrent settings were not restored: sequential=%v firstLast=%v", finalSequential, finalFirstLast)
  }
- if toggleRequests != 2 || appliedToggles != 2 {
-  t.Fatalf("unexpected toggle count after restoration: requests=%d applied=%d", toggleRequests, appliedToggles)
+ if requests != 2 || toggles != 2 {
+  t.Fatalf("unexpected toggle count after restoration: requests=%d applied=%d", requests, toggles)
  }
  if _, ok := store.get(hash); ok {
   t.Fatal("snapshot must be removed after successful restoration")
