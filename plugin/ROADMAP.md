@@ -75,6 +75,7 @@ Contrôler une release pendant son téléchargement dans qBittorrent afin de dé
 - [x] Extraire les pistes audio, vidéo et sous-titres Matroska/MP4, les langues, codecs, drapeaux forced lorsqu'ils sont explicitement signalés, dimensions, canaux audio, informations couleur HDR et indicateurs Dolby Vision pris en charge (tests CI réussis ; les cas non documentés restent inconnus plutôt que supposés).
 - [x] Distinguer « piste absente » (liste de pistes complète) de « métadonnées pas encore disponibles » (préfixe incomplet et reprise ultérieure).
 - [x] Ajouter des tests avec échantillons EBML synthétiques et préfixes tronqués (tests CI réussis).
+- [x] Renforcer les non-régressions des parseurs : boîtes MP4 à taille étendue 64 bits et taille zéro, `mvhd` version 1, tables `stsd` vides ou malformées ; pistes Matroska sans type/codec, éléments à taille inconnue et flottants NaN/Inf/négatifs rejetés. Les métadonnées structurellement incomplètes restent en attente/REVIEW au lieu d'être interprétées comme une piste valide (tests et `go vet` CI réussis ; matrice de compilation en cours).
 - [ ] Ajouter des fichiers de référence réels et des tests de non-régression MP4.
 
 - [x] Brancher la sélection, la lecture partielle et les parseurs sur `download.grab` ; conserver l'événement en attente tant que les octets vérifiés sont insuffisants.
