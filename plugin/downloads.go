@@ -79,7 +79,7 @@ func recoveryGrabEvent(row holyArrsDownload) (pluginEvent, error) {
 }
 
 func (c *holyArrsClient) downloads(ctx context.Context) ([]holyArrsDownload, error) {
- path := "/api/v1/downloads/view?" + url.Values{"limit": []string{"500"}}.Encode()
+ path := "/api/v1/downloads/view?" + url.Values{"limit": []string{"501"}}.Encode()
  body, err := c.get(ctx, path)
  if err != nil { return nil, err }
  var response holyArrsDownloadsResponse
