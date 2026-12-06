@@ -27,6 +27,8 @@ func TestPersistedMetadataRecoveryRestoresQBittorrentBeforeDecisionAfterRestart(
 			_, _ = w.Write([]byte("Ok."))
 		case "/api/v2/app/version":
 			_, _ = w.Write([]byte("v5.2.0"))
+		case "/api/v2/app/webapiVersion":
+			_, _ = w.Write([]byte("2.0"))
 		case "/api/v2/torrents/info":
 			_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
 				Hash: hash, SequentialDownload: false, FirstLastPiecePriority: firstLast.Load(),
