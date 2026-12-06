@@ -403,14 +403,19 @@ func ebmlUnsigned(data []byte) (uint64, error) {
 }
 
 func ebmlFloat(data []byte) (float64, error) {
+	var value float64
 	switch len(data) {
 	case 4:
-		return float64(math.Float32frombits(binary.BigEndian.Uint32(data))), nil
+		value = float64(math.Float32frombits(binary.BigEndian.Uint32(data)))
 	case 8:
-		return math.Float64frombits(binary.BigEndian.Uint64(data)), nil
+		value = math.Float64frombits(binary.BigEndian.Uint64(data))
 	default:
 		return 0, errMalformedEBML
 	}
+	if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
+		return 0, errMalformedEBML
+	}
+	return value, nil
 }
 
 func ebmlString(data []byte) string {
