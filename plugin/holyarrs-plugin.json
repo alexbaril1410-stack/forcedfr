@@ -1,7 +1,7 @@
 {
   "id": "forced-detect",
   "name": "Forced Detect",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "alexbaril1410-stack",
   "description": "Vérifie les pistes audio et les sous-titres des releases pendant leur téléchargement.",
   "long_description": "Forced Detect contrôle les releases dès leur arrivée dans qBittorrent. Il analyse progressivement les fichiers partiels, compare les pistes aux exigences configurées et peut utiliser une IA facultative pour estimer si des sous-titres forcés sont nécessaires. En mode observe (par défaut), il enregistre les décisions sans agir. En mode enforce, PASS laisse poursuivre le téléchargement, REJECT demande à HolyArrs de rechercher une autre release et REVIEW met le téléchargement en pause. Les cas incertains ne sont jamais rejetés automatiquement. Une page de suivi des inspections et des alertes REVIEW/REJECT sont intégrées à HolyArrs.",
@@ -11,7 +11,7 @@
     "Configurez les langues audio et les sous-titres forcés attendus ; l'évaluation IA OpenAI reste facultative.",
     "En mode observe, les décisions sont enregistrées sans action sur le téléchargement. En mode enforce, le plugin poursuit, refuse et recherche une autre release, ou met en pause pour vérification. Les décisions REVIEW et REJECT déclenchent une alerte HolyArrs. Une page de suivi des inspections est disponible dans le menu Plugins."
   ],
-  "whats_new": "Correction des permissions : accès en lecture aux métadonnées des titres HolyArrs.",
+  "whats_new": "Requêtes qBittorrent sérialisées pour fiabiliser les sessions concurrentes ; diagnostics HTTP plus précis.",
   "category": "Tools",
   "developers": ["alexbaril1410-stack"],
   "licence": "MIT",
