@@ -14,6 +14,20 @@ Ce plan complète les tests simulés de la CI. Il doit être exécuté sur une i
 - [ ] Commencer impérativement en mode `observe`.
 - [ ] Conserver une copie des réglages qBittorrent initiaux et des journaux de démarrage.
 
+## 1 bis. Installer la version de développement
+
+- [ ] Dans HolyArrs, ouvrir **Plugins → Ajouter (+) → Build with code → Turn on developer mode**.
+- [ ] Récupérer l'artefact CI correspondant à l'architecture Linux du serveur : `forced-detect-linux-amd64`, `forced-detect-linux-arm64` ou `forced-detect-linux-arm7`. Le binaire est construit sans cgo ; le rendre exécutable après extraction.
+- [ ] Créer `/config/plugins/_dev/forced-detect/` dans le dossier de configuration HolyArrs (adapter le chemin si le dossier de configuration n'est pas celui du conteneur Docker).
+- [ ] Copier le binaire sous le nom exact `plugin` et `holyarrs-plugin.json` dans ce dossier. Le nom du dossier doit correspondre à l'identifiant `forced-detect`.
+- [ ] Sur la page Plugins, choisir **Install from folder**, puis approuver les accès affichés. L'extension reste marquée comme non signée en mode développeur.
+- [ ] Pour qBittorrent sur le réseau local, utiliser un nom DNS local autorisé par HolyArrs (plutôt qu'une adresse IP numérique) et ajouter ce serveur dans **Also allow your own server** / l'autorisation d'hôte du plugin. Renseigner exactement ce nom et le port dans l'adresse qBittorrent du plugin.
+- [ ] Si le binaire est remplacé, recopier le fichier `plugin` puis sélectionner **Reload** dans HolyArrs.
+- [ ] À la fin des essais, arrêter puis retirer le plugin de développement et désactiver le mode développeur si aucun autre plugin n'en a besoin.
+
+Le mode développeur exécute le même bac à sable et conserve les permissions approuvées, mais le plugin est non signé, ne reçoit pas de mise à jour automatique et ne démarre que tant que ce mode est actif. Ne jamais utiliser un binaire d'une autre architecture.
+
+
 ## 2. Vérifier la configuration et les permissions
 
 - [ ] Vérifier les diagnostics de démarrage HolyArrs et qBittorrent.
