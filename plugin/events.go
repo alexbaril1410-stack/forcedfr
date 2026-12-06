@@ -177,6 +177,9 @@ func handlePluginEvent(ctx context.Context, ev pluginEvent, api *holyArrsClient,
 				} else if _, hasSnapshot := optionStore.get(saved.Hash); hasSnapshot {
 					return fmt.Errorf("qBittorrent is unavailable while a saved inspection snapshot still needs restoration")
 				}
+				if saved.Status == "metadata_extracted" {
+					return evaluatePersistedMetadata(ctx, api, inspections, saved)
+				}
 				return applyPendingDecisionAction(ctx, api, inspections, saved)
 			}
 		}
