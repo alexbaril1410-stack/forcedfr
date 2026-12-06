@@ -1,8 +1,8 @@
 package main
 
 import (
+	"bytes"
 	"context"
-	"errors"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
+func TestDownloadGrabPipelineRecoversAfterRestartAndPersistsMatroskaMetadata(t *testing.T) {
 	downloadRoot := t.TempDir()
 	audioTrack := ebmlElementBytes(0xAE,
 		ebmlElementBytes(0xD7, []byte{1}),
@@ -123,8 +123,23 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 		Event: "download.grab", ID: 9,
 		Payload: json.RawMessage(`{"movie":{"id":123},"data":{}}`),
 	}
-	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections, optionStore); !errors.Is(err, errMetadataIncomplete) {
-		t.Fatalf("first inspection error = %v, want errMetadataIncomplete", err)
+	pending := newPendingGrabStore(dataDir)
+	checkpoint := newEventState(dataDir)
+	if err := checkpoint.load(); err != nil {
+		t.Fatal(err)
+	}
+	encodedEvent, err := json.Marshal(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Exercise the real stdin event reader: the first inspection cannot read
+	// metadata yet, so it must persist the grab before advancing its checkpoint.
+	readPluginEvents(context.Background(), bytes.NewReader(append(encodedEvent, '\\n')), checkpoint, api, qb, pending, paths, inspections, optionStore)
+	if checkpoint.last() != event.ID {
+		t.Fatalf("event checkpoint = %d, want %d", checkpoint.last(), event.ID)
+	}
+	if got := pending.list(); len(got) != 1 || got[0].ID != event.ID {
+		t.Fatalf("incomplete grab was not retained for retry: %+v", got)
 	}
 	if _, ok := inspections.get(hash); ok {
 		t.Fatal("metadata was persisted before any piece was downloaded")
@@ -134,8 +149,18 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	}
 
 	// Simulate a process restart while the media prefix is still incomplete.
-	// Both the pending inspection result and the original qBittorrent options
-	// must survive so the next delivery can safely continue the same pipeline.
+	// The checkpoint, pending grab and qBittorrent snapshot are all reloaded.
+	restartedCheckpoint := newEventState(dataDir)
+	if err := restartedCheckpoint.load(); err != nil {
+		t.Fatalf("reload event checkpoint after restart: %v", err)
+	}
+	if restartedCheckpoint.last() != event.ID {
+		t.Fatalf("reloaded checkpoint = %d, want %d", restartedCheckpoint.last(), event.ID)
+	}
+	pending = newPendingGrabStore(dataDir)
+	if err := pending.load(); err != nil {
+		t.Fatalf("reload pending grab queue after restart: %v", err)
+	}
 	inspections = newInspectionStore(dataDir)
 	if err := inspections.load(); err != nil {
 		t.Fatalf("reload inspection store after restart: %v", err)
@@ -149,8 +174,9 @@ func TestHandleGrabInspectsAndPersistsMatroskaMetadata(t *testing.T) {
 	}
 
 	pieceState = 2
-	if err := handlePluginEvent(context.Background(), event, api, qb, paths, inspections, optionStore); err != nil {
-		t.Fatal(err)
+	processPendingGrabEvents(context.Background(), pending, api, qb, paths, inspections, optionStore)
+	if got := pending.list(); len(got) != 0 {
+		t.Fatalf("successfully processed grab remained pending: %+v", got)
 	}
 	record, ok := inspections.get(hash)
 	if !ok {
