@@ -4,6 +4,7 @@ import (
  "context"
  "encoding/json"
  "testing"
+ "strings"
 )
 
 func TestPendingGrabIsRetriedAfterCheckpointAndRestart(t *testing.T) {
@@ -16,11 +17,18 @@ func TestPendingGrabIsRetriedAfterCheckpointAndRestart(t *testing.T) {
  }
  if err := inspections.put(record); err != nil { t.Fatal(err) }
 
- pending := newPendingGrabStore(dir)
  event := pluginEvent{Event: "download.grab", ID: 101, Payload: json.RawMessage(`{"movie":{"id":123}}`)}
- if err := pending.put(event); err != nil { t.Fatal(err) }
+ encoded, err := json.Marshal(event)
+ if err != nil { t.Fatal(err) }
  checkpoint := newEventState(dir)
- if err := checkpoint.commit(101); err != nil { t.Fatal(err) }
+ if err := checkpoint.load(); err != nil { t.Fatal(err) }
+ pending := newPendingGrabStore(dir)
+ if err := pending.load(); err != nil { t.Fatal(err) }
+ // A temporary startup/API failure is recorded by the real event reader:
+ // the grab is durably queued, while the stream checkpoint still advances.
+ readPluginEvents(context.Background(), strings.NewReader(string(encoded)+"\\n"), checkpoint, nil, nil, pending, nil, inspections, newTorrentOptionStore(dir))
+ if checkpoint.last() != 101 { t.Fatalf("checkpoint = %d, want 101", checkpoint.last()) }
+ if got := pending.list(); len(got) != 1 || got[0].ID != 101 { t.Fatalf("failed grab was not durably queued: %+v", got) }
 
  // Simulate process restart: the event checkpoint is already ahead, but the
  // durable pending queue must still be drained by periodic reconciliation.
