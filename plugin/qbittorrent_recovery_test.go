@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sync/atomic"
 	"testing"
 )
@@ -133,5 +134,52 @@ func TestQBittorrentRestartRestoresSnapshotPersistedBeforeAnyOptionChange(t *tes
 	}
 	if _, ok := restartedStore.get(hash); ok {
 		t.Fatal("snapshot should be cleared after confirming original settings are already active")
+	}
+}
+
+
+func TestQBittorrentDoesNotChangeOptionsWhenSnapshotCannotBePersisted(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+	var toggleRequests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/auth/login":
+			http.SetCookie(w, &http.Cookie{Name: "SID", Value: "session", Path: "/"})
+			_, _ = w.Write([]byte("Ok."))
+		case "/api/v2/app/version":
+			_, _ = w.Write([]byte("v5.2.0"))
+		case "/api/v2/torrents/info":
+			_ = json.NewEncoder(w).Encode([]qBittorrentTorrent{{
+				Hash: hash, SequentialDownload: true, FirstLastPiecePriority: false,
+			}})
+		case "/api/v2/torrents/toggleSequentialDownload", "/api/v2/torrents/toggleFirstLastPiecePrio":
+			toggleRequests.Add(1)
+			w.WriteHeader(http.StatusOK)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client, err := newQBittorrentClient(server.URL, "user", "pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	blocker := dir + "/not-a-directory"
+	if err := os.WriteFile(blocker, []byte("block"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := newTorrentOptionStore(dir)
+	store.path = blocker + "/torrent-options.json"
+
+	if err := client.preparePartialInspection(context.Background(), hash, store); err == nil {
+		t.Fatal("expected snapshot persistence failure")
+	}
+	if got := toggleRequests.Load(); got != 0 {
+		t.Fatalf("qBittorrent options were changed %d times without a durable snapshot", got)
+	}
+	if rows := store.list(); len(rows) != 0 {
+		t.Fatalf("in-memory snapshot should roll back after persistence failure: %+v", rows)
 	}
 }
