@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+ "unicode/utf8"
 	"testing"
 )
 
@@ -109,5 +110,30 @@ func TestApplyForcedNeedAssessmentRejectsWithoutManualPolicyWhenAIIsConfident(t 
 	}, 0.8)
 	if got.Status != decisionReject {
 		t.Fatalf("decision = %+v, want REJECT", got)
+	}
+}
+
+func TestOpenAIForcedNeedTruncatesReasonAtUTF8RuneBoundary(t *testing.T) {
+	reason := strings.Repeat("é", 1001)
+	output, err := json.Marshal(map[string]any{
+		"need": "uncertain", "confidence": 0.5, "reason": reason,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"completed","output_text":` + string(output) + `}`))
+	}))
+	defer server.Close()
+	client := &openAIForcedNeedClient{apiKey: "key", model: "test", baseURL: server.URL, http: server.Client()}
+	got, err := client.assess(context.Background(), holyArrsTitleMetadata{Name: "Example"}, mediaMetadata{}, "fra")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !utf8.ValidString(got.Reason) {
+		t.Fatal("reason is not valid UTF-8")
+	}
+	if utf8.RuneCountInString(got.Reason) != 1000 {
+		t.Fatalf("reason rune count = %d, want 1000", utf8.RuneCountInString(got.Reason))
 	}
 }
