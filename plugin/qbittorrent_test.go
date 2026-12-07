@@ -6,10 +6,35 @@ import (
  "fmt"
  "net/http"
  "net/http/httptest"
+ "net/url"
+ "strings"
  "sync"
  "testing"
  "time"
 )
+
+
+func TestQBittorrentRequestRouteReportsProxyWithoutCredentials(t *testing.T) {
+	client, err := newQBittorrentClient("http://qbittorrent:8080", "user", "pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport := client.http.Transport.(*http.Transport)
+	transport.Proxy = func(*http.Request) (*url.URL, error) {
+		return url.Parse("http://proxy-user:proxy-secret@127.0.0.1:45678")
+	}
+	req, err := http.NewRequest(http.MethodGet, client.baseURL+"/api/v2/app/version", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := client.requestRoute(req)
+	if route != "via proxy 127.0.0.1:45678" {
+		t.Fatalf("route = %q", route)
+	}
+	if strings.Contains(route, "proxy-secret") || strings.Contains(route, "proxy-user") {
+		t.Fatalf("route exposed proxy credentials: %q", route)
+	}
+}
 
 func TestQBittorrentClientLogsInAndFindsTorrentByHash(t *testing.T) {
  const hash = "0123456789abcdef0123456789abcdef01234567"
