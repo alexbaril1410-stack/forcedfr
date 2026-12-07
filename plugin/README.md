@@ -18,6 +18,8 @@ Le plugin dispose maintenant d'un client HTTP HolyArrs authentifié, lit la vue 
 
 Le chemin choisi dans les permissions doit correspondre à un chemin réellement visible depuis l'environnement du plugin. Si qBittorrent voit `/downloads` alors que le plugin voit un autre chemin, renseigner la correspondance dans le réglage « Correspondance des chemins qBittorrent », une ligne par volume au format `chemin_qBittorrent=chemin_autorisé_plugin`. La cible doit rester dans un volume approuvé.
 
+Le manifeste demande uniquement les permissions nécessaires aux opérations réellement utilisées : lecture des titres et téléchargements, contrôle/pause, suppression d'une release rejetée, notifications et page d'inspection. Il ne demande pas les permissions de contrôle direct des clients torrent via l'API HolyArrs, car qBittorrent est interrogé directement par son Web API. Seul l'événement `download.grab` est souscrit.
+
 ## Décisions d'architecture
 
 - Les événements `download.*` sont reçus sur l'entrée standard du processus (et non par un serveur ou un long-poll du plugin). Le dernier identifiant traité est conservé dans le dossier de données.
