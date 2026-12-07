@@ -117,9 +117,7 @@ func (c *qBittorrentClient) request(ctx context.Context, method, path string, bo
  return data, nil
 }
 
-
-
- // requestRoute reports whether this request is sent through the sandbox proxy.
+// requestRoute reports whether this request is sent through the sandbox proxy.
 // It deliberately omits proxy credentials and never logs the proxy URL userinfo.
 func (c *qBittorrentClient) requestRoute(req *http.Request) string {
 	transport, ok := c.http.Transport.(*http.Transport)
