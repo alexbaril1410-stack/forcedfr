@@ -153,6 +153,5 @@ func (c *holyArrsClient) pauseDownload(ctx context.Context, downloadID int64) (s
 
 func isPausedDownloadState(state string) bool {
 	state = strings.ToLower(strings.TrimSpace(state))
-	return state == "paused" || strings.HasPrefix(state, "paused_") ||
-		strings.HasPrefix(state, "paused ")
+	return strings.HasPrefix(state, "paused")
 }
