@@ -88,6 +88,9 @@ func newQBittorrentClient(rawURL, username, password string) (*qBittorrentClient
  jar, err := cookiejar.New(nil)
  if err != nil { return nil, fmt.Errorf("create qBittorrent session: %w", err) }
  transport := http.DefaultTransport.(*http.Transport).Clone()
+	// Keep the HolyArrs per-plugin network proxy explicit. The plugin sandbox
+	// injects HTTP_PROXY/HTTPS_PROXY and uses NO_PROXY only for HolyArrs itself.
+	transport.Proxy = http.ProxyFromEnvironment
  return &qBittorrentClient{
   baseURL: rawURL, username: username, password: password,
   http: &http.Client{Timeout: 15*time.Second, Jar: jar, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
@@ -100,7 +103,7 @@ func (c *qBittorrentClient) request(ctx context.Context, method, path string, bo
  if contentType != "" { req.Header.Set("Content-Type", contentType) }
  req.Header.Set("Referer", c.baseURL+"/")
  resp, err := c.http.Do(req)
- if err != nil { return nil, fmt.Errorf("qBittorrent request failed: %w", err) }
+ if err != nil { return nil, fmt.Errorf("qBittorrent request failed (%s): %w", c.requestRoute(req), err) }
  defer resp.Body.Close()
  data, err := io.ReadAll(io.LimitReader(resp.Body, (4<<20)+1))
  if err != nil { return nil, fmt.Errorf("read qBittorrent response: %w", err) }
@@ -114,6 +117,24 @@ func (c *qBittorrentClient) request(ctx context.Context, method, path string, bo
  return data, nil
 }
 
+
+
+ // requestRoute reports whether this request is sent through the sandbox proxy.
+ // It deliberately omits proxy credentials and never logs the proxy URL userinfo.
+func (c *qBittorrentClient) requestRoute(req *http.Request) string {
+	transport, ok := c.http.Transport.(*http.Transport)
+	if !ok || transport.Proxy == nil {
+		return "direct (no HTTP proxy configured)"
+	}
+	proxyURL, err := transport.Proxy(req)
+	if err != nil {
+		return "proxy selection failed"
+	}
+	if proxyURL == nil {
+		return "direct (bypassed by proxy rules)"
+	}
+	return "via proxy " + proxyURL.Host
+}
 
 // requestWithReauth retries an authenticated API request once after a 401/403.
 // Request bodies are buffered so state-changing form requests can be replayed.
