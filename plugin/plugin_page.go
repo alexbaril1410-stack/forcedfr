@@ -183,7 +183,7 @@ func serveInspectionPage(ctx context.Context, api *holyArrsClient, inspections *
 		return
 	}
 	log.Print("Forced Detect inspection page registered in HolyArrs")
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	for ctx.Err() == nil {
 		job, ok, err := api.nextInspectionPageJob(ctx, client)
 		if err != nil {
