@@ -179,9 +179,7 @@ func (c *openAIForcedNeedClient) assess(ctx context.Context, title holyArrsTitle
 	if assessment.Reason == "" {
 		return forcedNeedAssessment{}, fmt.Errorf("OpenAI returned no assessment explanation")
 	}
-	if len(assessment.Reason) > 1000 {
-		assessment.Reason = assessment.Reason[:1000]
-	}
+	assessment.Reason = truncateRunes(assessment.Reason, 1000)
 	return assessment, nil
 }
 
