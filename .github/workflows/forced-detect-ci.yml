@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/forced-detect
+      - "fix/**"
     paths:
       - "plugin/**"
       - ".github/workflows/forced-detect-ci.yml"

@@ -91,7 +91,7 @@ func newOpenAIForcedNeedClient(apiKey, model string) (*openAIForcedNeedClient, e
 	}
 	return &openAIForcedNeedClient{
 		apiKey: apiKey, model: model, baseURL: "https://api.openai.com/v1",
-		http: &http.Client{Timeout: 30 * time.Second},
+		http: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
 
@@ -179,9 +179,7 @@ func (c *openAIForcedNeedClient) assess(ctx context.Context, title holyArrsTitle
 	if assessment.Reason == "" {
 		return forcedNeedAssessment{}, fmt.Errorf("OpenAI returned no assessment explanation")
 	}
-	if len(assessment.Reason) > 1000 {
-		assessment.Reason = assessment.Reason[:1000]
-	}
+	assessment.Reason = truncateRunes(assessment.Reason, 1000)
 	return assessment, nil
 }
 

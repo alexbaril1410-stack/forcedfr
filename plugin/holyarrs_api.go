@@ -25,7 +25,7 @@ func newHolyArrsClient(baseURL, token string) (*holyArrsClient, error) {
   return nil, fmt.Errorf("invalid HolyArrs API target")
  }
  if token == "" { return nil, fmt.Errorf("HolyArrs plugin token is missing") }
- return &holyArrsClient{baseURL: baseURL, token: token, http: &http.Client{Timeout: 15 * time.Second}}, nil
+ return &holyArrsClient{baseURL: baseURL, token: token, http: &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
 func (c *holyArrsClient) get(ctx context.Context, apiPath string) ([]byte, error) {

@@ -103,7 +103,7 @@ func (c *holyArrsClient) pauseDownload(ctx context.Context, downloadID int64) (s
 	if target == nil || !target.Active {
 		return "not_active", nil
 	}
-	if strings.EqualFold(strings.TrimSpace(target.State), "paused") {
+	if isPausedDownloadState(target.State) {
 		return "already_paused", nil
 	}
 	apiPath := "/api/v1/downloads/" + strconv.FormatInt(downloadID, 10) + "/pause"
@@ -128,5 +128,30 @@ func (c *holyArrsClient) pauseDownload(ctx context.Context, downloadID int64) (s
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", fmt.Errorf("HolyArrs review pause returned HTTP %d", resp.StatusCode)
 	}
-	return "paused_for_review", nil
+
+	// A successful HTTP status only confirms that HolyArrs accepted the
+	// request. Do not mark the pause as plugin-owned until the API reports
+	// the download as paused; otherwise the UI could offer a false resume.
+	verifiedRows, err := c.downloads(ctx)
+	if err != nil {
+		return "", fmt.Errorf("verify HolyArrs review pause: %w", err)
+	}
+	for i := range verifiedRows {
+		if verifiedRows[i].ID != downloadID {
+			continue
+		}
+		if !verifiedRows[i].Active {
+			return "not_active", nil
+		}
+		if !isPausedDownloadState(verifiedRows[i].State) {
+			return "", fmt.Errorf("HolyArrs accepted the pause request but download %d is still in state %q", downloadID, verifiedRows[i].State)
+		}
+		return "paused_for_review", nil
+	}
+	return "not_active", nil
+}
+
+func isPausedDownloadState(state string) bool {
+	state = strings.ToLower(strings.TrimSpace(state))
+	return strings.HasPrefix(state, "paused")
 }

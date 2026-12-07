@@ -29,10 +29,15 @@ func TestDecisionActionLifecycleAcrossPersistedStore(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			removeCalls, pauseCalls := 0, 0
+			paused := false
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
 				case "/api/v1/downloads/view":
-					_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{ID: 42, Active: true, State: "downloading"}}})
+					state := "downloading"
+					if paused {
+						state = "paused"
+					}
+					_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{ID: 42, Active: true, State: state}}})
 				case "/api/v1/downloads/42/remove":
 					removeCalls++
 					if r.Method != http.MethodPost {
@@ -48,6 +53,7 @@ func TestDecisionActionLifecycleAcrossPersistedStore(t *testing.T) {
 					w.WriteHeader(http.StatusNoContent)
 				case "/api/v1/downloads/42/pause":
 					pauseCalls++
+					paused = true
 					w.WriteHeader(http.StatusNoContent)
 				default:
 					http.NotFound(w, r)

@@ -1,7 +1,7 @@
 {
   "id": "forced-detect",
   "name": "Forced Detect",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "author": "alexbaril1410-stack",
   "description": "Vérifie les pistes audio et les sous-titres des releases pendant leur téléchargement.",
   "long_description": "Forced Detect contrôle les releases dès leur arrivée dans qBittorrent. Il analyse progressivement les fichiers partiels, compare les pistes aux exigences configurées et peut utiliser une IA facultative pour estimer si des sous-titres forcés sont nécessaires. En mode observe (par défaut), il enregistre les décisions sans agir. En mode enforce, PASS laisse poursuivre le téléchargement, REJECT demande à HolyArrs de rechercher une autre release et REVIEW met le téléchargement en pause. Les cas incertains ne sont jamais rejetés automatiquement. Une page de suivi des inspections et des alertes REVIEW/REJECT sont intégrées à HolyArrs.",
@@ -11,59 +11,170 @@
     "Configurez les langues audio et les sous-titres forcés attendus ; l'évaluation IA OpenAI reste facultative.",
     "En mode observe, les décisions sont enregistrées sans action sur le téléchargement. En mode enforce, le plugin poursuit, refuse et recherche une autre release, ou met en pause pour vérification. Les décisions REVIEW et REJECT déclenchent une alerte HolyArrs. Une page de suivi des inspections est disponible dans le menu Plugins."
   ],
-  "whats_new": "Requêtes qBittorrent sérialisées pour fiabiliser les sessions concurrentes ; diagnostics HTTP plus précis.",
+  "whats_new": "Diagnostic explicite du proxy réseau qBittorrent sans exposer ses identifiants ; vérification de l'état réel après une pause REVIEW ; permissions réseau et événements réduits au strict nécessaire ; corrections de robustesse.",
   "category": "Tools",
-  "developers": ["alexbaril1410-stack"],
+  "developers": [
+    "alexbaril1410-stack"
+  ],
   "licence": "MIT",
   "repo": "https://github.com/alexbaril1410-stack/forcedfr",
   "support_url": "https://github.com/alexbaril1410-stack/forcedfr/issues",
   "icon_file": "icon.svg",
   "min_app_version": "1.3.0",
   "access": {
-    "hosts": ["api.openai.com"],
+    "hosts": [
+      "api.openai.com"
+    ],
     "folders": [
-      {"name":"downloads","mode":"read","why":"Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.","required":true},
-      {"name":"downloads_2","mode":"read","why":"Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.","required":false},
-      {"name":"downloads_3","mode":"read","why":"Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.","required":false},
-      {"name":"downloads_4","mode":"read","why":"Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.","required":false},
-      {"name":"downloads_5","mode":"read","why":"Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.","required":false},
-      {"name":"downloads_6","mode":"read","why":"Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.","required":false},
-      {"name":"downloads_7","mode":"read","why":"Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.","required":false},
-      {"name":"downloads_8","mode":"read","why":"Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.","required":false},
-      {"name":"downloads_9","mode":"read","why":"Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.","required":false},
-      {"name":"downloads_10","mode":"read","why":"Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.","required":false}
+      {
+        "name": "downloads",
+        "mode": "read",
+        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "required": true
+      },
+      {
+        "name": "downloads_2",
+        "mode": "read",
+        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "required": false
+      },
+      {
+        "name": "downloads_3",
+        "mode": "read",
+        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "required": false
+      },
+      {
+        "name": "downloads_4",
+        "mode": "read",
+        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "required": false
+      },
+      {
+        "name": "downloads_5",
+        "mode": "read",
+        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "required": false
+      },
+      {
+        "name": "downloads_6",
+        "mode": "read",
+        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "required": false
+      },
+      {
+        "name": "downloads_7",
+        "mode": "read",
+        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "required": false
+      },
+      {
+        "name": "downloads_8",
+        "mode": "read",
+        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "required": false
+      },
+      {
+        "name": "downloads_9",
+        "mode": "read",
+        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "required": false
+      },
+      {
+        "name": "downloads_10",
+        "mode": "read",
+        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "required": false
+      }
     ],
     "actions": [
       "library.read",
       "downloads.read",
-      "downloads.clients.read",
       "downloads.control",
-      "downloads.clients.control",
-      "downloads.change",
       "downloads.delete",
       "alerts.webhooks.send",
       "pages.add"
     ],
     "events": [
-      "download.grab",
-      "download.done",
-      "download.failed",
-      "download.rejected",
-      "download.vanished"
+      "download.grab"
     ]
   },
   "settings": [
-    {"key":"qbittorrent_url","label":"Adresse Web qBittorrent","type":"text","help":"Adresse HTTP ou HTTPS accessible depuis HolyArrs, avec son port si nécessaire."},
-    {"key":"qbittorrent_username","label":"Nom d'utilisateur qBittorrent","type":"text"},
-    {"key":"qbittorrent_path_mappings","label":"Correspondance des chemins qBittorrent","type":"text","help":"Facultatif si les chemins sont identiques. Une ligne par correspondance : chemin vu par qBittorrent=chemin autorisé dans le plugin. Exemple : /downloads=/chemin/autorise/downloads."},
-    {"key":"qbittorrent_password","label":"Mot de passe qBittorrent","type":"secret"},
-    {"key":"required_audio_languages","label":"Langues audio obligatoires","type":"text","default":"","help":"Codes de langue séparés par des virgules (ex. fra,eng). Vide : aucune exigence audio stricte."},
-    {"key":"required_forced_subtitle_languages","label":"Langues de sous-titres forcés obligatoires","type":"text","default":"","help":"Codes de langue séparés par des virgules (ex. fra). Une absence explicite peut entraîner un refus ; un indicateur inconnu entraîne une vérification manuelle."},
-    {"key":"poll_interval","label":"Intervalle de vérification (secondes)","type":"number","default":15},
-    {"key":"openai_api_key","label":"Clé API OpenAI (facultative)","type":"secret","help":"Active l'évaluation IA du besoin de sous-titres forcés. Seules les métadonnées du titre et des pistes sont envoyées, jamais le fichier vidéo."},
-    {"key":"openai_model","label":"Modèle OpenAI","type":"text","default":"gpt-6.2-sol","help":"Modèle utilisé pour estimer si le titre nécessite des sous-titres forcés."},
-    {"key":"forced_subtitle_language","label":"Langue cible des sous-titres forcés","type":"text","default":"fra","help":"Code de langue ISO, par exemple fra."},
-    {"key":"ai_confidence_threshold","label":"Confiance minimale IA","type":"number","default":0.8,"help":"En dessous de ce seuil, la décision passe en REVIEW."},
-    {"key":"decision_mode","label":"Mode de fonctionnement","type":"text","default":"observe","help":"observe (par défaut) enregistre les décisions sans agir. enforce active les refus/recherches suivantes et la mise en pause des cas REVIEW."}
+    {
+      "key": "qbittorrent_url",
+      "label": "Adresse Web qBittorrent",
+      "type": "text",
+      "help": "Adresse HTTP ou HTTPS accessible depuis HolyArrs, avec son port si nécessaire."
+    },
+    {
+      "key": "qbittorrent_username",
+      "label": "Nom d'utilisateur qBittorrent",
+      "type": "text"
+    },
+    {
+      "key": "qbittorrent_path_mappings",
+      "label": "Correspondance des chemins qBittorrent",
+      "type": "text",
+      "help": "Facultatif si les chemins sont identiques. Une ligne par correspondance : chemin vu par qBittorrent=chemin autorisé dans le plugin. Exemple : /downloads=/chemin/autorise/downloads."
+    },
+    {
+      "key": "qbittorrent_password",
+      "label": "Mot de passe qBittorrent",
+      "type": "secret"
+    },
+    {
+      "key": "required_audio_languages",
+      "label": "Langues audio obligatoires",
+      "type": "text",
+      "default": "",
+      "help": "Codes de langue séparés par des virgules (ex. fra,eng). Vide : aucune exigence audio stricte."
+    },
+    {
+      "key": "required_forced_subtitle_languages",
+      "label": "Langues de sous-titres forcés obligatoires",
+      "type": "text",
+      "default": "",
+      "help": "Codes de langue séparés par des virgules (ex. fra). Une absence explicite peut entraîner un refus ; un indicateur inconnu entraîne une vérification manuelle."
+    },
+    {
+      "key": "poll_interval",
+      "label": "Intervalle de vérification (secondes)",
+      "type": "number",
+      "default": 15
+    },
+    {
+      "key": "openai_api_key",
+      "label": "Clé API OpenAI (facultative)",
+      "type": "secret",
+      "help": "Active l'évaluation IA du besoin de sous-titres forcés. Seules les métadonnées du titre et des pistes sont envoyées, jamais le fichier vidéo."
+    },
+    {
+      "key": "openai_model",
+      "label": "Modèle OpenAI",
+      "type": "text",
+      "default": "gpt-6.2-sol",
+      "help": "Modèle utilisé pour estimer si le titre nécessite des sous-titres forcés."
+    },
+    {
+      "key": "forced_subtitle_language",
+      "label": "Langue cible des sous-titres forcés",
+      "type": "text",
+      "default": "fra",
+      "help": "Code de langue ISO, par exemple fra."
+    },
+    {
+      "key": "ai_confidence_threshold",
+      "label": "Confiance minimale IA",
+      "type": "number",
+      "default": 0.8,
+      "help": "En dessous de ce seuil, la décision passe en REVIEW."
+    },
+    {
+      "key": "decision_mode",
+      "label": "Mode de fonctionnement",
+      "type": "text",
+      "default": "observe",
+      "help": "observe (par défaut) enregistre les décisions sans agir. enforce active les refus/recherches suivantes et la mise en pause des cas REVIEW."
+    }
   ]
 }
