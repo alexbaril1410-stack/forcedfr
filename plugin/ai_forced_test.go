@@ -115,14 +115,20 @@ func TestApplyForcedNeedAssessmentRejectsWithoutManualPolicyWhenAIIsConfident(t 
 
 func TestOpenAIForcedNeedTruncatesReasonAtUTF8RuneBoundary(t *testing.T) {
 	reason := strings.Repeat("é", 1001)
-	output, err := json.Marshal(map[string]any{
+	outputText, err := json.Marshal(map[string]any{
 		"need": "uncertain", "confidence": 0.5, "reason": reason,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	response, err := json.Marshal(map[string]string{
+		"status": "completed", "output_text": string(outputText),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"status":"completed","output_text":` + string(output) + `}`))
+		_, _ = w.Write(response)
 	}))
 	defer server.Close()
 	client := &openAIForcedNeedClient{apiKey: "key", model: "test", baseURL: server.URL, http: server.Client()}
