@@ -1,13 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
- "context"
- "net/http"
- "net/http/httptest"
- "strings"
- "testing"
+	"testing"
 )
 
 func TestHolyArrsClientDownloadsViewUsesInjectedBearerToken(t *testing.T) {
@@ -81,5 +80,31 @@ func TestHolyArrsNotificationRejectsMarkupAndOversizedText(t *testing.T) {
 		if err := client.notify(context.Background(), tc.subject, tc.text); err == nil {
 			t.Errorf("expected invalid notification to be rejected: %+v", tc)
 		}
+	}
+}
+
+func TestHolyArrsClientDoesNotFollowAuthenticatedRedirects(t *testing.T) {
+	targetCalled := false
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetCalled = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/capture", http.StatusFound)
+	}))
+	defer source.Close()
+
+	client, err := newHolyArrsClient(source.URL, "private-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.downloadsView(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "HTTP 302") {
+		t.Fatalf("redirect response error = %v, want HTTP 302", err)
+	}
+	if targetCalled {
+		t.Fatal("authenticated request followed a redirect to another host")
 	}
 }
