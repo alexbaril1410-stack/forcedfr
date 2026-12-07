@@ -118,15 +118,21 @@ func TestPendingRejectActionIsAppliedOnlyOnce(t *testing.T) {
 
 func TestPauseDownloadPausesActiveCandidateForReview(t *testing.T) {
 	pauseCalls := 0
+	paused := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v1/downloads/view":
-			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{ID: 42, Active: true, State: "downloading"}}})
+			state := "downloading"
+			if paused {
+				state = "paused"
+			}
+			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{ID: 42, Active: true, State: state}}})
 		case "/api/v1/downloads/42/pause":
 			pauseCalls++
 			if r.Method != http.MethodPost {
 				t.Errorf("method = %s, want POST", r.Method)
 			}
+			paused = true
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(`{"ok":true}`))
 		default:
@@ -241,7 +247,6 @@ func TestPendingReviewActionPausesAndPersistsOnlyOnce(t *testing.T) {
 	}
 }
 
-
 func TestPendingDecisionActionsRemainInactiveInObserveMode(t *testing.T) {
 	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "observe")
 	actionCalls := 0
@@ -322,3 +327,31 @@ func TestPauseRetryAfterRemoteSuccessDoesNotClaimPluginOwnedPause(t *testing.T) 
 		t.Fatalf("pause calls = %d, want 1", pauseCalls)
 	}
 }
+
+func TestPauseDownloadDoesNotClaimSuccessWhenStillDownloading(t *testing.T) {
+	pauseCalls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/downloads/view":
+			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{ID: 42, Active: true, State: "downloading"}}})
+		case "/api/v1/downloads/42/pause":
+			pauseCalls++
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	client, err := newHolyArrsClient(server.URL, "holy-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := client.pauseDownload(context.Background(), 42)
+	if err == nil {
+		t.Fatalf("pauseDownload returned state %q without a paused state", state)
+	}
+	if pauseCalls != 1 {
+		t.Fatalf("pause calls = %d, want 1", pauseCalls)
+	}
+}
+
