@@ -91,7 +91,7 @@ func newOpenAIForcedNeedClient(apiKey, model string) (*openAIForcedNeedClient, e
 	}
 	return &openAIForcedNeedClient{
 		apiKey: apiKey, model: model, baseURL: "https://api.openai.com/v1",
-		http: &http.Client{Timeout: 30 * time.Second},
+		http: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
 
