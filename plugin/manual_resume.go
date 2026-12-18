@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strings"
 	"time"
 )
 
@@ -30,7 +29,7 @@ func recordManuallyResumedReviews(inspections *inspectionStore, rows []holyArrsD
 			continue
 		}
 		row, ok := byID[current.DownloadID]
-		if !ok || !row.Active || strings.EqualFold(strings.TrimSpace(row.State), "paused") {
+		if !ok || !row.Active || isPausedDownloadState(row.State) {
 			inspections.end(inspectionStorageKey(record))
 			continue
 		}
