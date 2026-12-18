@@ -41,7 +41,7 @@ func inspectHolyArrsMediaFile(root, relativeName string, file holyArrsTorrentFil
 
 func readHolyArrsFileEdge(root,relativeName string,offset,length int64,suffix bool,expectedSize int64) ([]byte,int64,error) {
 	if offset<0 || length<=0 || length>maxPartialReadBytes || offset>expectedSize || length>expectedSize-offset { return nil,0,fmt.Errorf("HolyArrs file range is invalid") }
-	target,err:=resolveApprovedFile(root,relativeName);if err!=nil { return nil,0,err }
+	target,err:=resolveApprovedFile(root,relativeName);if err!=nil { if errors.Is(err,os.ErrNotExist) { return nil,0,fmt.Errorf("%w: partial download file is not present yet: %v",errMediaFileNotReady,err) };return nil,0,err }
 	file,err:=os.Open(target);if err!=nil { if errors.Is(err,os.ErrNotExist) { return nil,0,fmt.Errorf("%w: open partial download: %v",errMediaFileNotReady,err) };return nil,0,err };defer file.Close()
 	info,err:=file.Stat();if err!=nil { return nil,0,err };if !info.Mode().IsRegular() { return nil,0,fmt.Errorf("download path is not a regular file") }
 	if suffix && info.Size()<expectedSize { return nil,0,fmt.Errorf("%w: expected file tail has not been allocated yet",errMediaFileNotReady) }
