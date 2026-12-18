@@ -70,8 +70,7 @@ func TestPendingGrabCleanupFailureAfterRemoteRejectDoesNotRepeatAction(t *testin
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/downloads/view":
 			_ = json.NewEncoder(w).Encode(holyArrsDownloadsResponse{Downloads: []holyArrsDownload{{
-				ID: downloadID, TitleID: 123, Protocol: "torrent", DownloaderID: 7,
-				Hash: "reject-retry-hash", Active: active,
+				ID: downloadID, TitleID: 123, Protocol: "torrent", Active: active,
 			}}})
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/downloads/42/remove":
 			rejectPosts++
