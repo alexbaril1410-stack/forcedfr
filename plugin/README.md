@@ -47,6 +47,7 @@ En mode `enforce`, les actions passent par HolyArrs. Le plugin ne choisit pas de
 ## API HolyArrs utilisée
 
 - `GET /api/v1/downloads/view` : vérifier l'identité et l'état du téléchargement.
+- `GET /api/v1/downloads/view` : vérifier l’état et le titre associés au `download_id`.
 - `GET /api/v1/downloads/{id}/detail` : récupérer le `save_path` et les détails du torrent.
 - `GET /api/v1/downloads/{id}/files` : récupérer les noms, tailles et progressions des fichiers.
 - `GET/PUT /api/v1/downloads/{id}/piece-order` : lire et demander l'ordre première/dernière pièce.
@@ -56,7 +57,8 @@ Les permissions nécessaires sont déclarées dans `holyarrs-plugin.json`, notam
 
 ## Limites connues
 
-- Le contrôle `piece-order` est optionnel dans HolyArrs et n'est actuellement pris en charge que par certains téléchargeurs (qBittorrent dans l'adaptateur décrit par HolyArrs 1.4.0). Le plugin ne se connecte jamais directement à qBittorrent.
+- Le contrôle `piece-order` est optionnel dans HolyArrs et n'est actuellement pris en charge que par certains téléchargeurs (qBittorrent dans l'adaptateur décrit par HolyArrs 1.4.0). Le plugin ne se connecte jamais directement au client torrent.
+- Si HolyArrs ne peut pas exposer la liste des fichiers ou leur chemin de manière sûre, le résultat est `REVIEW` ; le plugin ne tente pas de deviner un chemin.
 - Sans cette capacité, l'analyse attend la fin du fichier afin de ne pas tirer de conclusion à partir d'octets non vérifiés.
 - Les fichiers vidéo multiples et comparables restent ambigus : le plugin ne devine pas lequel est le film ou l'épisode principal.
 - Les essais sur une instance réelle HolyArrs et les tests avec de vrais torrents restent nécessaires avant toute utilisation en production.
