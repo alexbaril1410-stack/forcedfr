@@ -93,3 +93,19 @@ func TestBuildAnomalyInputUsesAllConfiguredLanguages(t *testing.T) {
 	}
 }
 
+
+func TestNormalAIConclusionCannotWaiveMissingRequiredAudio(t *testing.T) {
+	base := decisionResult{
+		Status: decisionReject,
+		Reasons: []string{
+			"Aucune piste audio en de n'est présente.",
+			"Aucune piste de sous-titres explicitement forcée en fr n'est présente.",
+		},
+	}
+	got := applyAnomalyAssessment(base, forcedNeedAssessment{
+		Conclusion: anomalyNormal, Confidence: 0.96, Reason: "Cette édition ne nécessite pas de sous-titres forcés.",
+	}, 0.8)
+	if got.Status != decisionReject {
+		t.Fatalf("decision = %s, want REJECT for missing mandatory audio language", got.Status)
+	}
+}
