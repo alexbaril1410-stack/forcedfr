@@ -4,7 +4,7 @@
   "version": "0.1.4",
   "author": "alexbaril1410-stack",
   "description": "Vérifie les pistes audio et les sous-titres des releases pendant leur téléchargement.",
-  "long_description": "Forced Detect analyse progressivement les fichiers partiels pendant leur téléchargement, compare les pistes audio et les sous-titres aux langues sélectionnées dans HolyArrs, puis vérifie les non-conformités détectées. Lorsqu'un écart est constaté, il peut utiliser Brave Search puis Groq pour déterminer s'il est normal pour le titre et son édition. Une réponse incertaine ou une indisponibilité de l'IA entraîne une vérification, jamais un rejet automatique. HolyArrs conserve la maîtrise du téléchargement, du rejet et de la recherche d'une release de remplacement.",
+  "long_description": "Forced Detect analyse progressivement les fichiers partiels pendant leur téléchargement, compare les pistes audio et les sous-titres aux langues sélectionnées dans HolyArrs, puis vérifie les non-conformités détectées. Lorsqu'une langue de sous-titres forcés attendue est absente, il peut utiliser Brave Search puis Groq pour déterminer si cette absence est normale pour le titre et son édition. Les exigences de langues audio restent strictes. Quand l'IA est configurée, une réponse incertaine ou une erreur d'analyse entraîne une vérification, jamais un rejet automatique. HolyArrs conserve la maîtrise du téléchargement, du rejet et de la recherche d'une release de remplacement.",
   "how_it_works": [
     "Autorisez en lecture seule les dossiers de téléchargement qBittorrent utilisés par le serveur.",
     "Renseignez l'adresse et les identifiants de l'interface Web qBittorrent.",
@@ -12,7 +12,7 @@
     "En cas de non-conformité détectée, Forced Detect peut rechercher des informations avec Brave Search puis demander à Groq si l'écart est normal pour cette édition. Une réponse incertaine déclenche une vérification.",
     "HolyArrs reste responsable du téléchargement, du rejet et du choix de la release suivante. Le mode observe est activé par défaut ; le mode enforce applique uniquement les décisions validées par le moteur."
   ],
-  "whats_new": "Remplacement de l'analyse OpenAI par le moteur Groq + Brave Search repris de ForcedFR ; évaluation contextuelle des anomalies sur les langues sélectionnées ; une réponse incertaine ou une panne IA ne provoque jamais de rejet automatique.",
+  "whats_new": "Moteur Groq + Brave Search repris de ForcedFR ; analyse contextuelle des sous-titres forcés dans les langues sélectionnées ; cache persistant des analyses ; les exigences audio ne peuvent pas être annulées par l'IA.",
   "category": "Tools",
   "developers": [
     "alexbaril1410-stack"
