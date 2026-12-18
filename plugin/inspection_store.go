@@ -28,7 +28,8 @@ type inspectionRecord struct {
 	EventID int64 `json:"event_id"`
 	DownloadID int64 `json:"download_id"`
 	TitleID int64 `json:"title_id"`
-	Hash string `json:"hash"`
+	Hash string `json:"hash,omitempty"`
+	Key string `json:"key,omitempty"`
 	FileName string `json:"file_name,omitempty"`
 	ReleaseName string `json:"release_name,omitempty"`
 	FileSize int64 `json:"file_size,omitempty"`
@@ -108,7 +109,8 @@ func (s *inspectionStore) get(hash string) (inspectionRecord, bool) {
 }
 
 func (s *inspectionStore) put(record inspectionRecord) error {
-	key := strings.ToLower(strings.TrimSpace(record.Hash))
+	key := strings.ToLower(strings.TrimSpace(record.Key))
+	if key == "" { key = strings.ToLower(strings.TrimSpace(record.Hash)) }
 	if key == "" || record.EventID <= 0 || record.Status == "" {
 		return errors.New("inspection record is missing its hash, event id or status")
 	}
@@ -120,7 +122,7 @@ func (s *inspectionStore) put(record inspectionRecord) error {
 	if previous, ok := s.records[key]; ok && previous.EventID > record.EventID {
 		return nil
 	}
-	record.Hash = key
+	if strings.TrimSpace(record.Key) != "" { record.Key = key } else { record.Hash = key }
 	if record.CapturedAt.IsZero() {
 		record.CapturedAt = time.Now().UTC()
 	}
@@ -232,4 +234,10 @@ func inspectionStateChanged(previous, next inspectionRecord) bool {
 		}
 	}
 	return false
+}
+
+// inspectionStorageKey returns the durable key regardless of whether the record identity came from a legacy hash or a HolyArrs download id.
+func inspectionStorageKey(record inspectionRecord) string {
+	if key := strings.TrimSpace(record.Key); key != "" { return key }
+	return strings.TrimSpace(record.Hash)
 }
