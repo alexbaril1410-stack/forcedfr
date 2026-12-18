@@ -239,14 +239,14 @@ func TestReviewPauseLostResponseDoesNotClaimManualResumeOwnership(t *testing.T) 
 	if err := reloaded.load(); err != nil {
 		t.Fatal(err)
 	}
-	saved, ok := reloaded.get(record.Hash)
+	saved, ok := reloaded.get(inspectionStorageKey(record))
 	if !ok {
 		t.Fatal("review record disappeared after reload")
 	}
 	if err := applyPendingDecisionAction(context.Background(), api, reloaded, saved); err != nil {
 		t.Fatal(err)
 	}
-	saved, ok = reloaded.get(record.Hash)
+	saved, ok = reloaded.get(inspectionStorageKey(record))
 	if !ok {
 		t.Fatal("review record disappeared after retry")
 	}
@@ -304,7 +304,7 @@ func TestGrabRecoveryAppliesPersistedMetadataReadyDecisionAfterRestart(t *testin
 	if err := reloaded.load(); err != nil {
 		t.Fatal(err)
 	}
-	persisted, ok := reloaded.get(record.Hash)
+	persisted, ok := reloaded.get(inspectionStorageKey(record))
 	if !ok || persisted.Status != "metadata_ready" || persisted.ActionState != "pending" {
 		t.Fatalf("reloaded inspection = %+v, exists=%v; want metadata_ready/pending", persisted, ok)
 	}
@@ -313,7 +313,7 @@ func TestGrabRecoveryAppliesPersistedMetadataReadyDecisionAfterRestart(t *testin
 	if err := handleHolyArrsGrab(context.Background(), ev, api, nil, reloaded, newPieceOrderStore(dataDir)); err != nil {
 		t.Fatalf("recover saved decision from grab event: %v", err)
 	}
-	applied, ok := reloaded.get(record.Hash)
+	applied, ok := reloaded.get(inspectionStorageKey(record))
 	if !ok || applied.ActionState != "applied" {
 		t.Fatalf("recovered action state = %+v, exists=%v; want applied", applied, ok)
 	}
@@ -392,14 +392,14 @@ func TestRejectActionRecoveryWhenLocalCheckpointWriteFailsAfterRemoteSuccess(t *
 	if err := reloaded.load(); err != nil {
 		t.Fatal(err)
 	}
-	persisted, ok := reloaded.get(record.Hash)
+	persisted, ok := reloaded.get(inspectionStorageKey(record))
 	if !ok || persisted.ActionState != "pending" {
 		t.Fatalf("reloaded action = %+v, exists=%v; want pending", persisted, ok)
 	}
 	if err := applyPendingDecisionAction(context.Background(), api, reloaded, persisted); err != nil {
 		t.Fatalf("retry after remote success: %v", err)
 	}
-	persisted, ok = reloaded.get(record.Hash)
+	persisted, ok = reloaded.get(inspectionStorageKey(record))
 	if !ok || persisted.ActionState != "applied" {
 		t.Fatalf("recovered action = %+v, exists=%v; want applied", persisted, ok)
 	}
