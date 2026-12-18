@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// migrateLegacyTorrentOptionSnapshots converts 0.1.4 qBittorrent snapshots
-// into HolyArrs download-id snapshots before the direct client is retired.
+// migrateLegacyTorrentOptionSnapshots converts old torrent-option snapshots
+// when a saved inspection provides the legacy hash-to-download-ID association.
 type legacyTorrentOptionSnapshot struct { Hash string `json:"hash"`; SequentialDownload bool `json:"sequential_download"`; FirstLastPiecePriority bool `json:"first_last_piece_priority"`; CapturedAt time.Time `json:"captured_at"` }
 
 func migrateLegacyTorrentOptionSnapshots(dataDir string,store *pieceOrderStore,inspections *inspectionStore) error {
@@ -24,6 +24,6 @@ func migrateLegacyTorrentOptionSnapshots(dataDir string,store *pieceOrderStore,i
 	for _,snapshot:=range legacy { id,ok:=byHash[strings.ToLower(snapshot.Hash)];if !ok || id<=0 { unresolved=append(unresolved,snapshot.Hash);continue }
 		if err:=store.put(pieceOrderSnapshot{DownloadID:id,FirstLast:snapshot.FirstLastPiecePriority,Sequential:snapshot.SequentialDownload,CapturedAt:snapshot.CapturedAt});err!=nil { return fmt.Errorf("migrate piece-order snapshot for download %d: %w",id,err) }
 	}
-	if len(unresolved)>0 { return fmt.Errorf("%d legacy snapshot(s) could not be associated with an active HolyArrs download; retaining the legacy file for manual review",len(unresolved)) }
+	if len(unresolved)>0 { return fmt.Errorf("%d legacy snapshot(s) could not be associated with a saved HolyArrs download ID; retaining the legacy file for manual review",len(unresolved)) }
 	if err:=os.Rename(legacyPath,legacyPath+".migrated");err!=nil { return fmt.Errorf("archive migrated legacy snapshot file: %w",err) };return nil
 }
