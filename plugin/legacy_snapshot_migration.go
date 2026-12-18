@@ -7,15 +7,18 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // migrateLegacyTorrentOptionSnapshots converts 0.1.4 qBittorrent snapshots
 // into HolyArrs download-id snapshots before the direct client is retired.
+type legacyTorrentOptionSnapshot struct { Hash string `json:"hash"`; SequentialDownload bool `json:"sequential_download"`; FirstLastPiecePriority bool `json:"first_last_piece_priority"`; CapturedAt time.Time `json:"captured_at"` }
+
 func migrateLegacyTorrentOptionSnapshots(ctx context.Context,api *holyArrsClient,dataDir string,store *pieceOrderStore) error {
 	if api==nil || store==nil || strings.TrimSpace(dataDir)=="" { return fmt.Errorf("legacy snapshot migration is not configured") }
 	legacyPath:=filepath.Join(dataDir,"torrent-options.json")
 	raw,err:=os.ReadFile(legacyPath);if os.IsNotExist(err) { return nil };if err!=nil { return err }
-	var legacy []torrentOptionSnapshot;if err:=json.Unmarshal(raw,&legacy);err!=nil { return fmt.Errorf("decode legacy qBittorrent snapshots: %w",err) };if len(legacy)==0 { return os.Rename(legacyPath,legacyPath+".migrated") }
+	var legacy []legacyTorrentOptionSnapshot;if err:=json.Unmarshal(raw,&legacy);err!=nil { return fmt.Errorf("decode legacy qBittorrent snapshots: %w",err) };if len(legacy)==0 { return os.Rename(legacyPath,legacyPath+".migrated") }
 	rows,err:=api.downloads(ctx);if err!=nil { return fmt.Errorf("read HolyArrs downloads for legacy snapshot migration: %w",err) }
 	byHash:=make(map[string]holyArrsDownload,len(rows));for _,row:=range rows { if row.Hash!="" { byHash[strings.ToLower(row.Hash)]=row } }
 	var unresolved []string
