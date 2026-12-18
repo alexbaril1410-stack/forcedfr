@@ -173,7 +173,7 @@ func (c *groqBraveClient) assess(ctx context.Context, title holyArrsTitleMetadat
 func buildAnomalyAssessmentInput(title holyArrsTitleMetadata, releaseName string, metadata mediaMetadata, policy decisionPolicy, anomalies []string) anomalyAssessmentInput {
 	input := anomalyAssessmentInput{
 		Title: title.Name,
-		ReleaseName: truncateText(releaseName, 300),
+		ReleaseName: truncateAIText(releaseName, 300),
 		Kind: title.Kind,
 		Year: title.Year,
 		RuntimeMinutes: title.RuntimeMinutes,
@@ -183,7 +183,7 @@ func buildAnomalyAssessmentInput(title holyArrsTitleMetadata, releaseName string
 		DurationSeconds: metadata.DurationSeconds,
 		Anomalies: append([]string(nil), anomalies...),
 	}
-	if title.Overview != nil { input.Overview = truncateText(*title.Overview, 2500) }
+	if title.Overview != nil { input.Overview = truncateAIText(*title.Overview, 2500) }
 	if title.OriginalLanguage != nil { input.OriginalLanguage = canonicalLanguage(*title.OriginalLanguage) }
 	if len(title.Genres) > 20 { input.Genres = append([]string(nil), title.Genres[:20]...) } else { input.Genres = append([]string(nil), title.Genres...) }
 	for _, track := range metadata.Tracks {
@@ -242,7 +242,7 @@ func (c *groqBraveClient) search(ctx context.Context, queries []string) ([]aiSou
 		if err != nil { return nil, fmt.Errorf("préparer la requête Brave : %w", err) }
 		values := req.URL.Query()
 		values.Set("q", query)
-		values.Set("count", strconv.Itoa(maxInt(c.braveResults, 8)))
+		values.Set("count", strconv.Itoa(maxSearchCount(c.braveResults, 8)))
 		req.URL.RawQuery = values.Encode()
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("X-Subscription-Token", c.braveAPIKey)
@@ -262,7 +262,7 @@ func (c *groqBraveClient) search(ctx context.Context, queries []string) ([]aiSou
 			url := strings.TrimSpace(item.URL)
 			if url == "" || seen[url] { continue }
 			seen[url] = true
-			batch = append(batch, aiSource{Title: truncateText(item.Title, 300), URL: url, Description: truncateText(item.Description, 1000)})
+			batch = append(batch, aiSource{Title: truncateAIText(item.Title, 300), URL: url, Description: truncateAIText(item.Description, 1000)})
 		}
 		// Prefer recognized physical-media reference databases without discarding other sources.
 		for _, preferred := range []string{"blu-ray.com", "dvdcompare.net"} {
@@ -347,12 +347,12 @@ Retourne uniquement un JSON strict avec :
 		if readErr != nil { return forcedNeedAssessment{}, fmt.Errorf("lire la réponse Groq : %w", readErr) }
 		if len(body) > maxAIResponseBytes { return forcedNeedAssessment{}, fmt.Errorf("réponse Groq supérieure à 1 Mio") }
 		if resp.StatusCode == 429 || resp.StatusCode == 408 || resp.StatusCode == 500 || resp.StatusCode == 502 || resp.StatusCode == 503 || resp.StatusCode == 504 {
-			last = fmt.Errorf("Groq HTTP %d: %s", resp.StatusCode, truncateText(string(body), 800))
+			last = fmt.Errorf("Groq HTTP %d: %s", resp.StatusCode, truncateAIText(string(body), 800))
 			if attempt < attempts && waitContext(ctx, groqRetryDelay(resp.Header, string(body), attempt)*time.Second) { continue }
 			break
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return forcedNeedAssessment{}, fmt.Errorf("Groq HTTP %d: %s", resp.StatusCode, truncateText(string(body), 800))
+			return forcedNeedAssessment{}, fmt.Errorf("Groq HTTP %d: %s", resp.StatusCode, truncateAIText(string(body), 800))
 		}
 		var completion groqChatCompletion
 		if err := json.Unmarshal(body, &completion); err != nil { return forcedNeedAssessment{}, fmt.Errorf("décoder la réponse Groq : %w", err) }
@@ -370,7 +370,7 @@ Retourne uniquement un JSON strict avec :
 			return forcedNeedAssessment{}, fmt.Errorf("Groq a retourné un niveau de confiance invalide")
 		}
 		if assessment.Reason == "" { return forcedNeedAssessment{}, fmt.Errorf("Groq n'a fourni aucune justification") }
-		assessment.Reason = truncateText(assessment.Reason, 1000)
+		assessment.Reason = truncateAIText(assessment.Reason, 1000)
 		return assessment, nil
 	}
 	return forcedNeedAssessment{}, fmt.Errorf("Groq indisponible après %d tentatives : %v", attempts, last)
@@ -429,7 +429,7 @@ func aiConfidenceThresholdFromEnvironment() float64 {
 	return threshold
 }
 
-func truncateText(value string, limit int) string {
+func truncateAIText(value string, limit int) string {
 	value = strings.TrimSpace(value)
 	if limit <= 0 { return "" }
 	runes := []rune(value)
@@ -437,4 +437,4 @@ func truncateText(value string, limit int) string {
 	return string(runes[:limit])
 }
 
-func maxInt(a, b int) int { if a > b { return a }; return b }
+func maxSearchCount(a, b int) int { if a > b { return a }; return b }
