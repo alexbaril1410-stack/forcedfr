@@ -241,3 +241,10 @@ func inspectionStorageKey(record inspectionRecord) string {
 	if key := strings.TrimSpace(record.Key); key != "" { return key }
 	return strings.TrimSpace(record.Hash)
 }
+
+func (s *inspectionStore) getByDownloadID(id int64) (inspectionRecord, bool) {
+	if id <= 0 { return inspectionRecord{}, false }
+	if record, ok := s.get(holyArrsDownloadKey(id)); ok { return record, true }
+	for _, record := range s.list() { if record.DownloadID == id { return record, true } }
+	return inspectionRecord{}, false
+}
