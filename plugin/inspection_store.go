@@ -55,33 +55,47 @@ type inspectionStore struct {
 	dataDir string
 	records map[string]inspectionRecord
 	processing map[string]bool
+	aiCache map[string]aiCacheEntry
 }
 
 func newInspectionStore(dataDir string) *inspectionStore {
-	return &inspectionStore{dataDir: dataDir, records: make(map[string]inspectionRecord), processing: make(map[string]bool)}
+	return &inspectionStore{dataDir: dataDir, records: make(map[string]inspectionRecord), processing: make(map[string]bool), aiCache: make(map[string]aiCacheEntry)}
 }
 
 func (s *inspectionStore) load() error {
 	if s.dataDir == "" {
 		return errors.New("plugin data directory is not configured")
 	}
+	var saved map[string]inspectionRecord
 	raw, err := os.ReadFile(filepath.Join(s.dataDir, "inspections.json"))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
+		saved = make(map[string]inspectionRecord)
+	} else if err != nil {
 		return err
-	}
-	var saved map[string]inspectionRecord
-	if err := json.Unmarshal(raw, &saved); err != nil {
+	} else if err := json.Unmarshal(raw, &saved); err != nil {
 		return fmt.Errorf("decode inspection records: %w", err)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if saved == nil {
 		saved = make(map[string]inspectionRecord)
 	}
+
+	var cached map[string]aiCacheEntry
+	cacheRaw, cacheErr := os.ReadFile(filepath.Join(s.dataDir, "ai-assessments.json"))
+	if errors.Is(cacheErr, os.ErrNotExist) {
+		cached = make(map[string]aiCacheEntry)
+	} else if cacheErr != nil {
+		return fmt.Errorf("read AI assessment cache: %w", cacheErr)
+	} else if err := json.Unmarshal(cacheRaw, &cached); err != nil {
+		return fmt.Errorf("decode AI assessment cache: %w", err)
+	}
+	if cached == nil {
+		cached = make(map[string]aiCacheEntry)
+	}
+
+	s.mu.Lock()
 	s.records = saved
+	s.aiCache = cached
+	s.mu.Unlock()
 	return nil
 }
 
