@@ -7,10 +7,7 @@ import (
  "path/filepath"
  "sort"
  "sync"
- "context"
- "log"
- "time"
-)
+   )
 
 type pendingGrabStore struct {
  mu sync.Mutex
@@ -83,23 +80,3 @@ func (s *pendingGrabStore) saveLocked() error {
 }
 
 
-// processPendingGrabEvents retries durable grab events independently of the
-// stdin checkpoint. A grab may have been checkpointed after a transient error;
-// the durable queue, not the event stream checkpoint, is authoritative for retry.
-func processPendingGrabEvents(ctx context.Context, pending *pendingGrabStore, api *holyArrsClient, qbit *qBittorrentClient, paths *downloadPathResolver, inspections *inspectionStore, optionStore *torrentOptionStore) {
- if pending == nil {
-  return
- }
- for _, ev := range pending.list() {
-  eventCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
-  err := handlePluginEvent(eventCtx, ev, api, qbit, paths, inspections, optionStore)
-  cancel()
-  if err != nil {
-   log.Printf("pending grab event %d still waiting: %v", ev.ID, err)
-   continue
-  }
-  if err := pending.remove(ev.ID); err != nil {
-   log.Printf("could not clear pending grab event %d: %v", ev.ID, err)
-  }
- }
-}
