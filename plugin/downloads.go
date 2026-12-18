@@ -11,18 +11,16 @@ type holyArrsDownloadsResponse struct {
  Downloads []holyArrsDownload `json:"downloads"`
 }
 type holyArrsDownload struct {
- ID int64 `json:"id"`
- TitleID int64 `json:"title_id"`
- Title string `json:"title"`
- Name string `json:"name"`
- Protocol string `json:"protocol"`
- DownloaderID int64 `json:"downloader_id"`
- Hash string `json:"hash"`
- Phase string `json:"phase"`
- State string `json:"state"`
- Active bool `json:"active"`
- Episodes []struct { SlotID int64 `json:"slot_id"` } `json:"episodes"`
+	ID int64 `json:"id"`
+	TitleID int64 `json:"title_id"`
+	Title string `json:"title"`
+	Name string `json:"name"`
+	Protocol string `json:"protocol"`
+	Phase string `json:"phase"`
+	State string `json:"state"`
+	Active bool `json:"active"`
 }
+
 type holyArrsGrabPayload struct {
  Movie *struct { ID int64 `json:"id"` } `json:"movie"`
  Show *struct { ID int64 `json:"id"` } `json:"show"`
