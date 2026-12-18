@@ -5,6 +5,7 @@ import (
 	"os"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -19,11 +20,13 @@ func TestManifestRequestsOnlyRequiredPluginPermissions(t *testing.T) {
 			Events  []string `json:"events"`
 		} `json:"access"`
 		Settings []struct { Key string `json:"key"` } `json:"settings"`
+		MinAppVersion string `json:"min_app_version"`
 	}
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		t.Fatal(err)
 	}
 
+	if manifest.MinAppVersion != "1.4.0" { t.Fatalf("minimum HolyArrs version = %q, want 1.4.0", manifest.MinAppVersion) }
 	actions := append([]string(nil), manifest.Access.Actions...)
 	sort.Strings(actions)
 	wantActions := []string{
@@ -45,5 +48,6 @@ func TestManifestRequestsOnlyRequiredPluginPermissions(t *testing.T) {
 	}
 	for _, setting := range manifest.Settings {
 		if setting.Key == "required_audio_languages" { t.Fatal("audio language setting must not be exposed") }
+		if strings.HasPrefix(setting.Key, "qbittorrent_") { t.Fatalf("qBittorrent setting must not be exposed: %s", setting.Key) }
 	}
 }
