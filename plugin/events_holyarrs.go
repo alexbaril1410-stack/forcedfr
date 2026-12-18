@@ -25,8 +25,10 @@ func readHolyArrsPluginEvents(ctx context.Context,input io.Reader,state *eventSt
 		if ev.ID<=0 || ev.Event=="" { log.Printf("ignoring HolyArrs event with missing id or event name");continue }
 		if ev.ID<=state.last() { continue }
 		if ev.Event=="download.grab" {
-			if err:=pending.put(ev);err!=nil { log.Printf("could not persist grab event %d: %v",ev.ID,err);continue }
-			processHolyArrsPendingGrabs(ctx,pending,api,approvedDirs,inspections,pieceOrders)
+			if err:=validateHolyArrsGrabEvent(ev);err!=nil { log.Printf("ignoring invalid grab event %d: %v",ev.ID,err) } else {
+				if err:=pending.put(ev);err!=nil { log.Printf("could not persist grab event %d: %v",ev.ID,err);continue }
+				processHolyArrsPendingGrabs(ctx,pending,api,approvedDirs,inspections,pieceOrders)
+			}
 		}
 		if err:=state.commit(ev.ID);err!=nil { log.Printf("could not persist event checkpoint %d: %v",ev.ID,err) }
 	}
@@ -37,6 +39,7 @@ func processHolyArrsPendingGrabs(ctx context.Context,pending *pendingGrabStore,a
 	if pending==nil { return }
 	for _,ev:=range pending.list() {
 		select { case <-ctx.Done(): return; default: }
+		if err:=validateHolyArrsGrabEvent(ev);err!=nil { log.Printf("discarding invalid pending grab event %d: %v",ev.ID,err);if removeErr:=pending.remove(ev.ID);removeErr!=nil { log.Printf("could not discard invalid pending grab event %d: %v",ev.ID,removeErr) };continue }
 		eventCtx,cancel:=context.WithTimeout(ctx,45*time.Second)
 		err:=handleHolyArrsGrab(eventCtx,ev,api,approvedDirs,inspections,pieceOrders)
 		cancel()
