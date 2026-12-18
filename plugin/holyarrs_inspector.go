@@ -83,6 +83,7 @@ func handleHolyArrsGrab(ctx context.Context,ev pluginEvent,api *holyArrsClient,a
 	var err error
 	if !hasSaved { matched,err=api.matchGrab(ctx,ev.Payload);if err!=nil { return fmt.Errorf("resolve HolyArrs download %d: %w",id,err) };if strings.EqualFold(matched.Kind,"artist") { return nil } }
 	if hasSaved {
+		if strings.EqualFold(saved.TitleContext.Kind,"artist") { return nil }
 		if err:=restoreHolyArrsPieceOrder(ctx,api,pieceOrders,id);err!=nil { return fmt.Errorf("restore piece order before resuming saved inspection: %w",err) }
 		if saved.Status=="metadata_extracted" { return evaluatePersistedMetadata(ctx,api,inspections,saved) }
 		return applyPendingDecisionAction(ctx,api,inspections,saved)
