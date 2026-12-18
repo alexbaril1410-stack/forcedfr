@@ -206,7 +206,7 @@ func parseEBMLTracks(data []byte) ([]mediaTrackMetadata, error) {
 			if trackErr != nil {
 				return nil, trackErr
 			}
-			tracks = append(tracks, track)
+			if track.Type != 2 { tracks = append(tracks, track) }
 		}
 		offset = child.end
 	}
