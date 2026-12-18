@@ -32,11 +32,11 @@ func TestAIAssessmentCachePersistsAndChecksModelAndTTL(t *testing.T) {
 
 func TestAIAssessmentCacheKeyIncludesLanguagePolicyAndRelease(t *testing.T) {
 	title := holyArrsTitleMetadata{ID:42, Name:"Example", Kind:"movie"}
-	metadata := mediaMetadata{Container:"matroska", Tracks:[]mediaTrackMetadata{{Type:2,Language:"eng"}}}
-	policy := decisionPolicy{RequiredAudioLanguages:[]string{"en"}}
+	metadata := mediaMetadata{Container:"matroska", Tracks:[]mediaTrackMetadata{{Type:17,Language:"eng",ForcedKnown:true,Forced:false}}}
+	policy := decisionPolicy{RequiredForcedSubtitleLanguages:[]string{"en"}}
 	first, err := anomalyAssessmentCacheKey(title,"Example.1080p",metadata,policy,[]string{"missing de"},defaultGroqModel)
 	if err != nil { t.Fatal(err) }
-	otherPolicy := decisionPolicy{RequiredAudioLanguages:[]string{"de"}}
+	otherPolicy := decisionPolicy{RequiredForcedSubtitleLanguages:[]string{"de"}}
 	second, err := anomalyAssessmentCacheKey(title,"Example.1080p",metadata,otherPolicy,[]string{"missing de"},defaultGroqModel)
 	if err != nil { t.Fatal(err) }
 	otherRelease, err := anomalyAssessmentCacheKey(title,"Example.2160p",metadata,policy,[]string{"missing de"},defaultGroqModel)
