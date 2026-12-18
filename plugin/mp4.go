@@ -101,7 +101,7 @@ func parseMP4Moov(data []byte) (mediaMetadata, error) {
 			if trackErr != nil {
 				return mediaMetadata{}, trackErr
 			}
-			metadata.Tracks = append(metadata.Tracks, track)
+			if track.Type != 2 { metadata.Tracks = append(metadata.Tracks, track) }
 		}
 		offset = box.end
 	}
