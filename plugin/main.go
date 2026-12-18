@@ -49,10 +49,10 @@ func main() {
 	pending:=newPendingGrabStore(cfg.dataDir);if err:=pending.load();err!=nil { log.Printf("could not load pending grab events: %v",err) }
 	inspections:=newInspectionStore(cfg.dataDir);if err:=inspections.load();err!=nil { log.Printf("could not load inspection results: %v",err) }
 	pieceOrders:=newPieceOrderStore(cfg.dataDir);if err:=pieceOrders.load();err!=nil { log.Printf("could not load HolyArrs piece-order snapshots: %v",err) }
+	if err:=migrateLegacyTorrentOptionSnapshots(cfg.dataDir,pieceOrders,inspections);err!=nil { log.Printf("legacy torrent option snapshot migration will be retried: %v",err) }
 	if api!=nil {
 		checkCtx,cancel:=context.WithTimeout(ctx,10*time.Second);active,err:=api.reconcile(checkCtx);cancel()
 		if err!=nil { log.Printf("HolyArrs connectivity check failed; verify plugin token and API permissions: %v",err) } else { log.Printf("HolyArrs connectivity check passed: %d active torrent download(s) visible",active) }
-		migrationCtx,migrationCancel:=context.WithTimeout(ctx,20*time.Second);if err:=migrateLegacyTorrentOptionSnapshots(cfg.dataDir,pieceOrders,inspections);err!=nil { log.Printf("legacy torrent option snapshot migration will be retried: %v",err) };migrationCancel()
 		restoreAllHolyArrsPieceOrders(ctx,api,pieceOrders)
 	}
 	go readHolyArrsPluginEvents(ctx,os.Stdin,state,api,pending,cfg.downloadDirs,inspections,pieceOrders)
