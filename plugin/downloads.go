@@ -16,6 +16,7 @@ type holyArrsDownload struct {
 	Title string `json:"title"`
 	Name string `json:"name"`
 	Protocol string `json:"protocol"`
+	Kind string `json:"kind"`
 	Phase string `json:"phase"`
 	State string `json:"state"`
 	Active bool `json:"active"`
