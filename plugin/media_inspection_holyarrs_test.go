@@ -39,3 +39,9 @@ func TestInspectHolyArrsMP4ReadsSuffixWhenMoovIsAtEnd(t *testing.T) {
 	if err!=nil { t.Fatal(err) }
 	if n<220 || len(metadata.Tracks)!=1 || metadata.Tracks[0].Type!=1 { t.Fatalf("read=%d metadata=%+v",n,metadata) }
 }
+
+func TestInspectHolyArrsMediaFileWaitsForFileCreation(t *testing.T) {
+	root:=t.TempDir();file:=holyArrsTorrentFile{Name:"not-yet-created.mkv",Size:100,Progress:0.1}
+	_,_,err:=inspectHolyArrsMediaFile(root,file.Name,file,true,maxPartialReadBytes)
+	if !errors.Is(err,errMediaFileNotReady) { t.Fatalf("error=%v, want errMediaFileNotReady",err) }
+}
