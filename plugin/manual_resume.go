@@ -21,17 +21,17 @@ func recordManuallyResumedReviews(inspections *inspectionStore, rows []holyArrsD
 	}
 	updated := 0
 	for _, record := range inspections.list() {
-		if record.ActionState != "paused_for_review" || record.DownloadID <= 0 || !inspections.lock(record.Hash) {
+		if record.ActionState != "paused_for_review" || record.DownloadID <= 0 || !inspections.lock(inspectionStorageKey(record)) {
 			continue
 		}
-		current, exists := inspections.get(record.Hash)
+		current, exists := inspections.get(inspectionStorageKey(record))
 		if !exists || current.ActionState != "paused_for_review" {
-			inspections.end(record.Hash)
+			inspections.end(inspectionStorageKey(record))
 			continue
 		}
 		row, ok := byID[current.DownloadID]
 		if !ok || !row.Active || strings.EqualFold(strings.TrimSpace(row.State), "paused") {
-			inspections.end(record.Hash)
+			inspections.end(inspectionStorageKey(record))
 			continue
 		}
 		current.ActionState = "resumed_manually"
@@ -39,7 +39,7 @@ func recordManuallyResumedReviews(inspections *inspectionStore, rows []holyArrsD
 		if err := inspections.put(current); err == nil {
 			updated++
 		}
-		inspections.end(record.Hash)
+		inspections.end(inspectionStorageKey(record))
 	}
 	return updated
 }
