@@ -48,8 +48,10 @@ func restoreHolyArrsPieceOrder(ctx context.Context,api *holyArrsClient,store *pi
 	if store==nil { return nil }
 	snapshot,ok:=store.get(id);if !ok { return nil }
 	if api==nil { return fmt.Errorf("HolyArrs API is unavailable while a piece-order snapshot needs restoration") }
-	firstLast,sequential:=snapshot.FirstLast,snapshot.Sequential
-	_,err:=api.setPieceOrder(ctx,id,&firstLast,&sequential)
+	firstLast:=snapshot.FirstLast
+	// Only restore the switch Forced Detect changed. Do not overwrite a
+	// sequential-mode change made by the user while inspection was running.
+	_,err:=api.setPieceOrder(ctx,id,&firstLast,nil)
 	if err!=nil {
 		var apiErr *holyArrsAPIError
 		if errors.As(err,&apiErr) && (apiErr.StatusCode==404 || apiErr.StatusCode==409) { return store.remove(id) }
