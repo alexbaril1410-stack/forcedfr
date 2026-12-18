@@ -15,12 +15,12 @@ func TestPendingGrabIsRetriedAfterCheckpointAndRestart(t *testing.T) {
  dir := t.TempDir()
  inspections := newInspectionStore(dir)
  record := inspectionRecord{
-  EventID: 101, DownloadID: 42, TitleID: 123, Hash: "already-inspected",
+  EventID: 101, DownloadID: 42, TitleID: 123, Key: holyArrsDownloadKey(42),
   Status: "metadata_ready", Decision: decisionPass, ActionState: "not_required",
  }
  if err := inspections.put(record); err != nil { t.Fatal(err) }
 
- event := pluginEvent{Event: "download.grab", ID: 101, Payload: json.RawMessage(`{"movie":{"id":123}}`)}
+ event := pluginEvent{Event: "download.grab", ID: 101, Payload: json.RawMessage(`{"movie":{"id":123},"data":{"download_id":42}}`)}
  encoded, err := json.Marshal(event)
  if err != nil { t.Fatal(err) }
  checkpoint := newEventState(dir)
@@ -29,7 +29,7 @@ func TestPendingGrabIsRetriedAfterCheckpointAndRestart(t *testing.T) {
  if err := pending.load(); err != nil { t.Fatal(err) }
  // A temporary startup/API failure is recorded by the real event reader:
  // the grab is durably queued, while the stream checkpoint still advances.
- readPluginEvents(context.Background(), strings.NewReader(string(encoded)+"\n"), checkpoint, nil, nil, pending, nil, inspections, newTorrentOptionStore(dir))
+ readHolyArrsPluginEvents(context.Background(), strings.NewReader(string(encoded)+"\n"), checkpoint, nil, pending, nil, inspections, newPieceOrderStore(dir))
  if checkpoint.last() != 101 { t.Fatalf("checkpoint = %d, want 101", checkpoint.last()) }
  if got := pending.list(); len(got) != 1 || got[0].ID != 101 { t.Fatalf("failed grab was not durably queued: %+v", got) }
 
@@ -45,7 +45,7 @@ func TestPendingGrabIsRetriedAfterCheckpointAndRestart(t *testing.T) {
 
  api, err := newHolyArrsClient("http://127.0.0.1:1", "token")
  if err != nil { t.Fatal(err) }
- processPendingGrabEvents(context.Background(), restartedPending, api, nil, nil, restartedInspections, newTorrentOptionStore(dir))
+ processHolyArrsPendingGrabs(context.Background(), restartedPending, api, nil, restartedInspections, newPieceOrderStore(dir))
  if got := restartedPending.list(); len(got) != 0 { t.Fatalf("pending queue was not drained: %+v", got) }
  if restartedCheckpoint.last() != 101 { t.Fatalf("retry changed checkpoint: %d", restartedCheckpoint.last()) }
 }
@@ -55,7 +55,7 @@ func TestPendingGrabRemainsQueuedWhenHolyArrsClientUnavailable(t *testing.T) {
  pending := newPendingGrabStore(dir)
  event := pluginEvent{Event: "download.grab", ID: 202, Payload: json.RawMessage(`{"movie":{"id":123}}`)}
  if err := pending.put(event); err != nil { t.Fatal(err) }
- processPendingGrabEvents(context.Background(), pending, nil, nil, nil, newInspectionStore(dir), newTorrentOptionStore(dir))
+ processHolyArrsPendingGrabs(context.Background(), pending, nil, nil, newInspectionStore(dir), newPieceOrderStore(dir))
  got := pending.list()
  if len(got) != 1 || got[0].ID != 202 { t.Fatalf("failed event was not retained: %+v", got) }
 }
@@ -90,14 +90,14 @@ func TestPendingGrabCleanupFailureAfterRemoteRejectDoesNotRepeatAction(t *testin
 	dir := t.TempDir()
 	inspections := newInspectionStore(dir)
 	record := inspectionRecord{
-		EventID: 501, DownloadID: downloadID, TitleID: 123, Hash: "reject-retry-hash",
+		EventID: 501, DownloadID: downloadID, TitleID: 123, Key: holyArrsDownloadKey(downloadID),
 		Status: "metadata_ready", Decision: decisionReject, ActionState: "pending",
 	}
 	if err := inspections.put(record); err != nil {
 		t.Fatal(err)
 	}
 	pending := newPendingGrabStore(dir)
-	event := pluginEvent{Event: "download.grab", ID: record.EventID, Payload: json.RawMessage(`{"movie":{"id":123}}`)}
+	event := pluginEvent{Event: "download.grab", ID: record.EventID, Payload: json.RawMessage(`{"movie":{"id":123},"data":{"download_id":42}}`)}
 	if err := pending.put(event); err != nil {
 		t.Fatal(err)
 	}
@@ -110,14 +110,14 @@ func TestPendingGrabCleanupFailureAfterRemoteRejectDoesNotRepeatAction(t *testin
 		t.Fatal(err)
 	}
 	pending.path = blocker + "/pending-grabs.json"
-	processPendingGrabEvents(context.Background(), pending, api, nil, nil, inspections, newTorrentOptionStore(dir))
+	processHolyArrsPendingGrabs(context.Background(), pending, api, nil, inspections, newPieceOrderStore(dir))
 	if active || rejectPosts != 1 {
 		t.Fatalf("remote rejection state active=%v POST count=%d", active, rejectPosts)
 	}
 	if got := pending.list(); len(got) != 1 || got[0].ID != event.ID {
 		t.Fatalf("pending event was lost after queue cleanup failure: %+v", got)
 	}
-	if got, ok := inspections.get(record.Hash); !ok || got.ActionState != "applied" {
+	if got, ok := inspections.get(inspectionStorageKey(record)); !ok || got.ActionState != "applied" {
 		t.Fatalf("remote action checkpoint = %+v, found=%v", got, ok)
 	}
 
@@ -131,7 +131,7 @@ func TestPendingGrabCleanupFailureAfterRemoteRejectDoesNotRepeatAction(t *testin
 	if err := restartedInspections.load(); err != nil {
 		t.Fatal(err)
 	}
-	processPendingGrabEvents(context.Background(), restartedPending, api, nil, nil, restartedInspections, newTorrentOptionStore(dir))
+	processHolyArrsPendingGrabs(context.Background(), restartedPending, api, nil, restartedInspections, newPieceOrderStore(dir))
 	if got := restartedPending.list(); len(got) != 0 {
 		t.Fatalf("pending event was not cleared after successful retry: %+v", got)
 	}
