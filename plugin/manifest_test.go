@@ -41,4 +41,7 @@ func TestManifestRequestsOnlyRequiredPluginPermissions(t *testing.T) {
 	if !reflect.DeepEqual(manifest.Access.Events, []string{"download.grab"}) {
 		t.Fatalf("manifest events = %v, want only download.grab", manifest.Access.Events)
 	}
+	for _, setting := range manifest.Settings {
+		if setting.Key == "required_audio_languages" { t.Fatal("audio language setting must not be exposed") }
+	}
 }
