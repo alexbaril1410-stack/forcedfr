@@ -29,15 +29,6 @@ type holyArrsGrabPayload struct {
  Artist *struct { ID int64 `json:"id"` } `json:"artist"`
  Data map[string]any `json:"data"`
 }
-func (p holyArrsGrabPayload) slotIDs() map[int64]bool {
- out := map[int64]bool{}
- values, ok := p.Data["slot_ids"].([]any)
- if !ok { return out }
- for _, value := range values {
-  if id, ok := value.(float64); ok && id > 0 { out[int64(id)] = true }
- }
- return out
-}
 func (p holyArrsGrabPayload) titleID() int64 {
  if p.Movie != nil && p.Movie.ID > 0 { return p.Movie.ID }
  if p.Show != nil && p.Show.ID > 0 { return p.Show.ID }
@@ -55,28 +46,11 @@ func (p holyArrsGrabPayload) downloadID() int64 {
 const recoveryEventIDPrefix int64 = 1 << 62
 
 func recoveryGrabEvent(row holyArrsDownload) (pluginEvent, error) {
- if row.ID <= 0 || row.ID >= recoveryEventIDPrefix || row.TitleID <= 0 {
-  return pluginEvent{}, fmt.Errorf("active download row is missing a safe id or title id")
- }
- slotIDs := make([]int64, 0, len(row.Episodes))
- for _, episode := range row.Episodes {
-  if episode.SlotID > 0 {
-   slotIDs = append(slotIDs, episode.SlotID)
-  }
- }
- payload, err := json.Marshal(map[string]any{
-  "data": map[string]any{
-   "title_id": row.TitleID,
-   "download_id": row.ID,
-   "slot_ids": slotIDs,
-  },
- })
- if err != nil {
-  return pluginEvent{}, fmt.Errorf("encode recovered download event: %w", err)
- }
- return pluginEvent{Event: "download.grab", ID: recoveryEventIDPrefix | row.ID, Payload: payload}, nil
+	if row.ID <= 0 || row.ID >= recoveryEventIDPrefix || row.TitleID <= 0 { return pluginEvent{}, fmt.Errorf("active HolyArrs download row is missing a safe id or title id") }
+	payload,err:=json.Marshal(map[string]any{"data":map[string]any{"title_id":row.TitleID,"download_id":row.ID}})
+	if err!=nil { return pluginEvent{},fmt.Errorf("encode recovered download event: %w",err) }
+	return pluginEvent{Event:"download.grab",ID:recoveryEventIDPrefix|row.ID,Payload:payload},nil
 }
-
 func (c *holyArrsClient) downloads(ctx context.Context) ([]holyArrsDownload, error) {
  path := "/api/v1/downloads/view?" + url.Values{"limit": []string{"501"}}.Encode()
  body, err := c.get(ctx, path)
