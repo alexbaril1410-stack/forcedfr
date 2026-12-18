@@ -39,9 +39,9 @@ func (p holyArrsGrabPayload) slotIDs() map[int64]bool {
  return out
 }
 func (p holyArrsGrabPayload) titleID() int64 {
- if p.Movie != nil { return p.Movie.ID }
- if p.Show != nil { return p.Show.ID }
- if p.Artist != nil { return p.Artist.ID }
+ if p.Movie != nil && p.Movie.ID > 0 { return p.Movie.ID }
+ if p.Show != nil && p.Show.ID > 0 { return p.Show.ID }
+ if p.Artist != nil && p.Artist.ID > 0 { return p.Artist.ID }
  if v, ok := p.Data["title_id"].(float64); ok { return int64(v) }
  return 0
 }
