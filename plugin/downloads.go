@@ -87,33 +87,22 @@ func (c *holyArrsClient) downloads(ctx context.Context) ([]holyArrsDownload, err
  return response.Downloads, nil
 }
 func (c *holyArrsClient) matchGrab(ctx context.Context, payload json.RawMessage) (holyArrsDownload, error) {
- var p holyArrsGrabPayload
- if err := json.Unmarshal(payload, &p); err != nil { return holyArrsDownload{}, fmt.Errorf("decode grab payload: %w", err) }
- titleID := p.titleID()
- if titleID <= 0 { return holyArrsDownload{}, fmt.Errorf("grab payload has no usable title id") }
- rows, err := c.downloads(ctx)
- if err != nil { return holyArrsDownload{}, err }
- wantedSlots := p.slotIDs()
- matches := make([]holyArrsDownload, 0, 1)
- for _, row := range rows {
-  if row.TitleID != titleID || !row.Active || row.Protocol != "torrent" || row.ID <= 0 || row.DownloaderID <= 0 || row.Hash == "" {
-   continue
-  }
-  if wantedDownloadID := p.downloadID(); wantedDownloadID > 0 && row.ID != wantedDownloadID {
-   continue
-  }
-  if len(wantedSlots) > 0 && len(row.Episodes) > 0 {
-   overlaps := false
-   for _, episode := range row.Episodes {
-    if wantedSlots[episode.SlotID] { overlaps = true; break }
-   }
-   if !overlaps { continue }
-  }
-  matches = append(matches, row)
- }
- if len(matches) == 0 { return holyArrsDownload{}, fmt.Errorf("no active torrent found for HolyArrs title %s", strconv.FormatInt(titleID, 10)) }
- if len(matches) != 1 { return holyArrsDownload{}, fmt.Errorf("multiple active torrents found for HolyArrs title %s; refusing an ambiguous match", strconv.FormatInt(titleID, 10)) }
- return matches[0], nil
+	var p holyArrsGrabPayload
+	if err := json.Unmarshal(payload, &p); err != nil { return holyArrsDownload{}, fmt.Errorf("decode grab payload: %w", err) }
+	downloadID := p.downloadID()
+	if downloadID <= 0 { return holyArrsDownload{}, fmt.Errorf("grab payload has no download_id; HolyArrs 1.4.0 or later is required") }
+	titleID := p.titleID()
+	if titleID <= 0 { return holyArrsDownload{}, fmt.Errorf("grab payload has no usable title id") }
+	rows, err := c.downloads(ctx)
+	if err != nil { return holyArrsDownload{}, err }
+	for _, row := range rows {
+		if row.ID != downloadID { continue }
+		if row.TitleID != titleID { return holyArrsDownload{}, fmt.Errorf("download %d title id does not match the grab event", downloadID) }
+		if !row.Active || row.Protocol != "torrent" { return holyArrsDownload{}, fmt.Errorf("HolyArrs download %d is not an active torrent", downloadID) }
+		if row.DownloaderID <= 0 || row.Hash == "" { return holyArrsDownload{}, fmt.Errorf("HolyArrs download %d is missing downloader metadata", downloadID) }
+		return row, nil
+	}
+	return holyArrsDownload{}, fmt.Errorf("HolyArrs download %d is not present in the active downloads view", downloadID)
 }
 func (c *holyArrsClient) reconcile(ctx context.Context) (int, error) {
  rows, err := c.downloads(ctx)
