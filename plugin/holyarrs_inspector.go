@@ -104,8 +104,8 @@ func handleHolyArrsGrab(ctx context.Context,ev pluginEvent,api *holyArrsClient,a
 	if len(files)==0 { return fmt.Errorf("HolyArrs has not exposed the torrent file list yet") }
 	detail,err:=api.downloadDetail(ctx,id);if err!=nil { return fmt.Errorf("read HolyArrs download detail: %w",err) }
 	if detail.Torrent==nil {
-		reason:="HolyArrs n'a pas fourni le chemin de téléchargement nécessaire à la lecture sécurisée du fichier."
-		if detail.TorrentErr!="" { reason += " Détail retourné : "+detail.TorrentErr }
+		if detail.TorrentErr!="" { return fmt.Errorf("HolyArrs torrent detail is temporarily unavailable: %s",detail.TorrentErr) }
+		reason:="HolyArrs ne fournit pas le chemin de téléchargement nécessaire à la lecture sécurisée du fichier avec ce téléchargeur."
 		if saveErr:=saveReviewDecision(inspections,&record,reason);saveErr!=nil { return saveErr }
 		if actionErr:=applyPendingDecisionAction(ctx,api,inspections,record);actionErr!=nil { return actionErr };return nil
 	}
