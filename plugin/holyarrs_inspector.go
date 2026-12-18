@@ -75,6 +75,7 @@ func handleHolyArrsGrab(ctx context.Context,ev pluginEvent,api *holyArrsClient,a
 	key:=holyArrsDownloadKey(id)
 	saved,hasSaved:=inspections.get(key)
 	var matched holyArrsDownload
+	var err error
 	if !hasSaved {
 		matched,err=api.matchGrab(ctx,ev.Payload);if err!=nil { return fmt.Errorf("resolve HolyArrs download %d: %w",id,err) }
 		// The previous plugin version keyed records by torrent hash. Reuse that
