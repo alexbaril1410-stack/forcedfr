@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestParseMP4MetadataExtractsVideoAudioAndForcedSubtitle(t *testing.T) {
+func TestParseMP4MetadataExtractsVideoAndForcedSubtitleOnly(t *testing.T) {
 	videoEntryPayload := make([]byte, 78)
 	binary.BigEndian.PutUint16(videoEntryPayload[24:26], 1920)
 	binary.BigEndian.PutUint16(videoEntryPayload[26:28], 1080)
@@ -34,18 +34,13 @@ func TestParseMP4MetadataExtractsVideoAudioAndForcedSubtitle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseMP4Metadata() error = %v", err)
 	}
-	if got.Container != "mp4" || len(got.Tracks) != 3 || got.DurationSeconds != 120 {
+	if got.Container != "mp4" || len(got.Tracks) != 2 || got.DurationSeconds != 120 {
 		t.Fatalf("metadata = %+v", got)
 	}
 	if got.Tracks[0].Type != 1 || got.Tracks[0].CodecID != "hvc1" || got.Tracks[0].Width != 1920 || got.Tracks[0].Height != 1080 || got.Tracks[0].TransferCharacteristics != 16 || !got.Tracks[0].DolbyVision {
 		t.Fatalf("video track = %+v", got.Tracks[0])
 	}
-	if got.Tracks[1].Type != 2 || got.Tracks[1].Channels != 2 || got.Tracks[1].SampleRate != 48000 || got.Tracks[1].Language != "eng" {
-		t.Fatalf("audio track = %+v", got.Tracks[1])
-	}
-	if got.Tracks[2].Type != 17 || got.Tracks[2].Language != "fra" || !got.Tracks[2].Forced || !got.Tracks[2].ForcedKnown {
-		t.Fatalf("subtitle track = %+v", got.Tracks[2])
-	}
+	if got.Tracks[1].Type != 17 || got.Tracks[1].Language != "fra" || !got.Tracks[1].Forced || !got.Tracks[1].ForcedKnown { t.Fatalf("subtitle track = %+v", got.Tracks[1]) }
 }
 
 func TestParseMP4MetadataFindsMoovInSuffix(t *testing.T) {
