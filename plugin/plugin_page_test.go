@@ -20,6 +20,10 @@ func TestRenderInspectionPageEscapesContentAndSummarizesDecisions(t *testing.T) 
 			ActionState: "paused_for_review", NotificationState: "sent",
 			ReadBytes: 12345, CapturedAt: time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC),
 			History: []inspectionHistoryEntry{{}},
+			AIForcedAssessment: &forcedNeedAssessment{
+				Conclusion: anomalyNormal, Confidence: 0.91, Reason: "Absence normale pour cette édition.",
+				Sources: []aiSource{{Title: "Source & édition", URL: "https://example.com/edition"}},
+			},
 		},
 		{
 			EventID: 1, Hash: "hash-pass", Status: "metadata_ready",
@@ -36,7 +40,7 @@ func TestRenderInspectionPageEscapesContentAndSummarizesDecisions(t *testing.T) 
 	if strings.Contains(page, "<script>alert(1)</script>") || strings.Contains(page, "<img>") {
 		t.Fatal("untrusted inspection content was not HTML-escaped")
 	}
-	for _, want := range []string{"&lt;script&gt;", "Forced Detect", "REVIEW", "PASS", "paused_for_review", "Notification : sent", "Inspections : 2", "Valider et reprendre le téléchargement", "/api/v1/downloads/'+id+'/resume"} {
+	for _, want := range []string{"&lt;script&gt;", "Forced Detect", "REVIEW", "PASS", "paused_for_review", "Notification : sent", "Inspections : 2", "Analyse Groq : normal (91%)", "Sources Brave Search", "Source &amp; édition", "Valider et reprendre le téléchargement", "/api/v1/downloads/'+id+'/resume"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("rendered page does not contain %q", want)
 		}
