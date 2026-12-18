@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"sync"
 	"time"
 )
 
@@ -24,9 +23,7 @@ type aiCacheEntry struct {
 }
 
 type aiCacheKeyInput struct {
-	TitleID int64 `json:"title_id"`
-	Title string `json:"title"`
-	Year *int `json:"year,omitempty"`
+	Title holyArrsTitleMetadata `json:"title"`
 	ReleaseName string `json:"release_name"`
 	Policy decisionPolicy `json:"policy"`
 	Metadata mediaMetadata `json:"metadata"`
@@ -36,7 +33,7 @@ type aiCacheKeyInput struct {
 
 func anomalyAssessmentCacheKey(title holyArrsTitleMetadata, releaseName string, metadata mediaMetadata, policy decisionPolicy, anomalies []string, model string) (string, error) {
 	input := aiCacheKeyInput{
-		TitleID:title.ID, Title:title.Name, Year:title.Year, ReleaseName:releaseName,
+		Title:title, ReleaseName:releaseName,
 		Policy:policy, Metadata:metadata, Anomalies:append([]string(nil), anomalies...), Model:model,
 	}
 	body, err := json.Marshal(input)
@@ -71,7 +68,8 @@ func (s *inspectionStore) putAIAssessment(key string, assessment forcedNeedAsses
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	previous, existed := s.aiCache[key]
+previousCache := make(map[string]aiCacheEntry, len(s.aiCache))
+	for cacheKey, entry := range s.aiCache { previousCache[cacheKey] = entry }
 	s.aiCache[key] = aiCacheEntry{Assessment:assessment, CachedAt:now.UTC()}
 	for cacheKey, entry := range s.aiCache {
 		if now.Sub(entry.CachedAt) > aiAssessmentCacheTTL {
@@ -86,7 +84,7 @@ func (s *inspectionStore) putAIAssessment(key string, assessment forcedNeedAsses
 		for _, entry := range entries[:len(s.aiCache)-maxAIAssessmentCacheEntries] { delete(s.aiCache, entry.key) }
 	}
 	if err := s.saveAICacheLocked(); err != nil {
-		if existed { s.aiCache[key] = previous } else { delete(s.aiCache, key) }
+		s.aiCache = previousCache
 		return err
 	}
 	return nil
@@ -103,4 +101,3 @@ func (s *inspectionStore) saveAICacheLocked() error {
 	return nil
 }
 
-var _ sync.Locker
