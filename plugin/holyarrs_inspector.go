@@ -73,13 +73,20 @@ func handleHolyArrsGrab(ctx context.Context,ev pluginEvent,api *holyArrsClient,a
 	id:=payload.downloadID();if id<=0 { return fmt.Errorf("grab event has no payload.data.download_id; HolyArrs 1.4.0 or later is required") }
 	titleID:=payload.titleID();if titleID<=0 { return fmt.Errorf("grab event has no usable title id") }
 	key:=holyArrsDownloadKey(id)
-	if saved,ok:=inspections.get(key);ok {
+	saved,hasSaved:=inspections.get(key)
+	var matched holyArrsDownload
+	if !hasSaved {
+		matched,err=api.matchGrab(ctx,ev.Payload);if err!=nil { return fmt.Errorf("resolve HolyArrs download %d: %w",id,err) }
+		// The previous plugin version keyed records by torrent hash. Reuse that
+		// record when upgrading so an already-decided download is not inspected twice.
+		if matched.Hash!="" { if legacy,ok:=inspections.get(matched.Hash);ok { saved=legacy;hasSaved=true;key=inspectionStorageKey(legacy) } }
+	}
+	if hasSaved {
 		if err:=restoreHolyArrsPieceOrder(ctx,api,pieceOrders,id);err!=nil { return fmt.Errorf("restore piece order before resuming saved inspection: %w",err) }
 		if saved.Status=="metadata_extracted" { return evaluatePersistedMetadata(ctx,api,inspections,saved) }
 		return applyPendingDecisionAction(ctx,api,inspections,saved)
 	}
 	if !inspections.lock(key) { return fmt.Errorf("inspection or decision action for download %d is already in progress",id) };defer inspections.end(key)
-	matched,err:=api.matchGrab(ctx,ev.Payload);if err!=nil { return fmt.Errorf("resolve HolyArrs download %d: %w",id,err) }
 	titleContext,err:=api.titleMetadata(ctx,titleID);if err!=nil { return fmt.Errorf("load title context for media decision: %w",err) }
 	detail,err:=api.downloadDetail(ctx,id);if err!=nil { return fmt.Errorf("read HolyArrs download detail: %w",err) }
 	if detail.Torrent==nil { if detail.TorrentErr!="" { return fmt.Errorf("HolyArrs torrent detail is not ready: %s",detail.TorrentErr) };return fmt.Errorf("HolyArrs has not exposed torrent detail yet") }
