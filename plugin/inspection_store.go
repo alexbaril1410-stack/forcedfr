@@ -37,7 +37,7 @@ type inspectionRecord struct {
 	Reason string `json:"reason,omitempty"`
 	Metadata mediaMetadata `json:"metadata,omitempty"`
 	TitleContext holyArrsTitleMetadata `json:"title_context,omitempty"`
-	AIForcedAssessment *forcedNeedAssessment `json:"ai_assessment,omitempty"`
+	AIForcedAssessment *forcedNeedAssessment `json:"ai_forced_assessment,omitempty"`
 	AIError string `json:"ai_error,omitempty"`
 	Decision decisionStatus `json:"decision,omitempty"`
 	DecisionReasons []string `json:"decision_reasons,omitempty"`
