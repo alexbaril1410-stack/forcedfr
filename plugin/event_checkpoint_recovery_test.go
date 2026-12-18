@@ -13,7 +13,7 @@ import (
 func TestGrabReplayAfterCheckpointWriteFailureDoesNotReinspectOrRepeatDecision(t *testing.T) {
 	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "observe")
 	const eventID = int64(711)
-	const key = holyArrsDownloadKey(42)
+	key := holyArrsDownloadKey(42)
 
 	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "saved inspection should avoid remote lookups", http.StatusInternalServerError)
