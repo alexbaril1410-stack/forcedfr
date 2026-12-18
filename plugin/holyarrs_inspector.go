@@ -123,6 +123,11 @@ func handleHolyArrsGrab(ctx context.Context,ev pluginEvent,api *holyArrsClient,a
 		if actionErr:=applyPendingDecisionAction(ctx,api,inspections,record);actionErr!=nil { return actionErr };return nil
 	}
 	allowPartial,err:=ensureHolyArrsFirstLast(ctx,api,pieceOrders,id);if err!=nil { return fmt.Errorf("enable first/last piece inspection through HolyArrs: %w",err) }
+	if !allowPartial && selected.Progress<0.999999 {
+		rows,rowsErr:=api.downloads(ctx);if rowsErr!=nil { return fmt.Errorf("check download state while waiting for complete file: %w",rowsErr) }
+		active:=false;for _,row:=range rows { if row.ID==id { active=row.Active;break } }
+		if !active { reason:="Le téléchargement est devenu inactif avant que le fichier vidéo soit complet ; l’analyse des sous-titres ne peut pas être garantie.";if saveErr:=saveReviewDecision(inspections,&record,reason);saveErr!=nil { return saveErr };if actionErr:=applyPendingDecisionAction(ctx,api,inspections,record);actionErr!=nil { return actionErr };return nil }
+	}
 	metadata,readBytes,err:=inspectHolyArrsMediaFile(root,relative,selected,allowPartial,16<<20)
 	if err!=nil {
 		if errors.Is(err,errMetadataIncomplete) || errors.Is(err,errMediaFileNotReady) { return fmt.Errorf("waiting for enough media metadata bytes: %w",err) }
