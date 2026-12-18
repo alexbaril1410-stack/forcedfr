@@ -73,6 +73,8 @@ func handleHolyArrsGrab(ctx context.Context,ev pluginEvent,api *holyArrsClient,a
 	if api==nil || inspections==nil { return fmt.Errorf("HolyArrs API or inspection store is unavailable") }
 	var payload holyArrsGrabPayload;if err:=json.Unmarshal(ev.Payload,&payload);err!=nil { return fmt.Errorf("decode grab payload: %w",err) }
 	id:=payload.downloadID();if id<=0 { return fmt.Errorf("grab event has no payload.data.download_id; HolyArrs 1.4.0 or later is required") }
+	// Artist/music downloads have no subtitle-inspection use case.
+	if payload.Artist!=nil { return nil }
 	titleID:=payload.titleID();if titleID<=0 { return fmt.Errorf("grab event has no usable title id") }
 	key:=holyArrsDownloadKey(id)
 	saved,hasSaved:=inspections.getByDownloadID(id)
