@@ -91,11 +91,25 @@ func handleHolyArrsGrab(ctx context.Context,ev pluginEvent,api *holyArrsClient,a
 	}
 	if !inspections.lock(key) { return fmt.Errorf("inspection or decision action for download %d is already in progress",id) };defer inspections.end(key)
 	titleContext,err:=api.titleMetadata(ctx,titleID);if err!=nil { return fmt.Errorf("load title context for media decision: %w",err) }
-	detail,err:=api.downloadDetail(ctx,id);if err!=nil { return fmt.Errorf("read HolyArrs download detail: %w",err) }
-	if detail.Torrent==nil { if detail.TorrentErr!="" { return fmt.Errorf("HolyArrs torrent detail is not ready: %s",detail.TorrentErr) };return fmt.Errorf("HolyArrs has not exposed torrent detail yet") }
-	files,err:=api.downloadFiles(ctx,id);if err!=nil { return fmt.Errorf("read HolyArrs torrent files: %w",err) };if len(files)==0 { return fmt.Errorf("HolyArrs has not exposed the torrent file list yet") }
-	selected,err:=selectHolyArrsMainVideo(files)
 	record:=inspectionRecord{Key:key,EventID:ev.ID,DownloadID:id,TitleID:titleID,Status:"review_required",TitleContext:titleContext,ReleaseName:holyArrsReleaseName(payload,matched.Name)}
+	files,err:=api.downloadFiles(ctx,id)
+	if err!=nil {
+		var apiErr *holyArrsAPIError
+		if errors.As(err,&apiErr) && apiErr.StatusCode==409 {
+			if saveErr:=saveReviewDecision(inspections,&record,"HolyArrs ne peut pas exposer l'inventaire des fichiers de ce téléchargement avec le téléchargeur actuel.");saveErr!=nil { return saveErr }
+			if actionErr:=applyPendingDecisionAction(ctx,api,inspections,record);actionErr!=nil { return actionErr };return nil
+		}
+		return fmt.Errorf("read HolyArrs torrent files: %w",err)
+	}
+	if len(files)==0 { return fmt.Errorf("HolyArrs has not exposed the torrent file list yet") }
+	detail,err:=api.downloadDetail(ctx,id);if err!=nil { return fmt.Errorf("read HolyArrs download detail: %w",err) }
+	if detail.Torrent==nil {
+		reason:="HolyArrs n'a pas fourni le chemin de téléchargement nécessaire à la lecture sécurisée du fichier."
+		if detail.TorrentErr!="" { reason += " Détail retourné : "+detail.TorrentErr }
+		if saveErr:=saveReviewDecision(inspections,&record,reason);saveErr!=nil { return saveErr }
+		if actionErr:=applyPendingDecisionAction(ctx,api,inspections,record);actionErr!=nil { return actionErr };return nil
+	}
+	selected,err:=selectHolyArrsMainVideo(files)
 	if err!=nil {
 		if errors.Is(err,ErrNoVideoFile) || errors.Is(err,ErrAmbiguousVideoSelection) {
 			if saveErr:=saveReviewDecision(inspections,&record,err.Error());saveErr!=nil { return saveErr }
