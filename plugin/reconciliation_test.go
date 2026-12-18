@@ -26,7 +26,7 @@ func TestQueueMissedDownloadRecoveryUsesExactActiveDownloadAndSkipsInspected(t *
 
  dir := t.TempDir()
  inspections := newInspectionStore(dir)
- if err := inspections.put(inspectionRecord{EventID: 55, DownloadID: 41, TitleID: 123, Hash: existingHash, Status: "metadata_ready", Decision: decisionPass}); err != nil {
+ if err := inspections.put(inspectionRecord{EventID: 55, DownloadID: 41, TitleID: 123, Key: holyArrsDownloadKey(41), Status: "metadata_ready", Decision: decisionPass}); err != nil {
   t.Fatal(err)
  }
  pending := newPendingGrabStore(dir)
@@ -72,7 +72,7 @@ func TestQueueMissedDownloadRecoveryRetainsMarkerOnInventoryFailure(t *testing.T
 func TestQueueMissedRecoveryRetriesPartialInventoryWithoutDuplicatingQueuedEvents(t *testing.T) {
 	rows := []holyArrsDownload{
 		{ID: 61, TitleID: 321, Protocol: "torrent", DownloaderID: 8, Hash: "first-valid", Active: true},
-		{ID: 62, TitleID: 321, Protocol: "torrent", DownloaderID: 8, Hash: "", Active: true},
+		{ID: 62, TitleID: 0, Protocol: "torrent", DownloaderID: 8, Hash: "", Active: true},
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/downloads/view" {
@@ -107,7 +107,7 @@ func TestQueueMissedRecoveryRetriesPartialInventoryWithoutDuplicatingQueuedEvent
 
 	// HolyArrs becomes consistent before the next retry. The already queued
 	// first row must remain a single event while the second is added.
-	rows[1].Hash = "second-valid"
+	rows[1].TitleID = 321
 	if err := queueMissedDownloadRecovery(context.Background(), api, pending, inspections, state); err != nil {
 		t.Fatalf("retry partial recovery: %v", err)
 	}
