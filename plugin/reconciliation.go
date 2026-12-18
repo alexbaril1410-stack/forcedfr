@@ -35,10 +35,10 @@ func queueMissedDownloadRecovery(ctx context.Context, api *holyArrsClient, pendi
   if !row.Active || row.Protocol != "torrent" {
    continue
   }
-  if row.ID <= 0 || row.TitleID <= 0 || row.DownloaderID <= 0 || row.Hash == "" {
+  if row.ID <= 0 || row.TitleID <= 0 {
    return fmt.Errorf("active torrent download row is incomplete; keeping full reconciliation pending")
   }
-  if _, alreadyInspected := inspections.get(row.Hash); alreadyInspected {
+  if _, alreadyInspected := inspections.get(holyArrsDownloadKey(row.ID)); alreadyInspected {
    continue
   }
   recovered, err := recoveryGrabEvent(row)
