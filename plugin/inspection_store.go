@@ -30,13 +30,14 @@ type inspectionRecord struct {
 	TitleID int64 `json:"title_id"`
 	Hash string `json:"hash"`
 	FileName string `json:"file_name,omitempty"`
+	ReleaseName string `json:"release_name,omitempty"`
 	FileSize int64 `json:"file_size,omitempty"`
 	ReadBytes int64 `json:"read_bytes,omitempty"`
 	Status string `json:"status"`
 	Reason string `json:"reason,omitempty"`
 	Metadata mediaMetadata `json:"metadata,omitempty"`
 	TitleContext holyArrsTitleMetadata `json:"title_context,omitempty"`
-	AIForcedAssessment *forcedNeedAssessment `json:"ai_forced_assessment,omitempty"`
+	AIForcedAssessment *forcedNeedAssessment `json:"ai_assessment,omitempty"`
 	AIError string `json:"ai_error,omitempty"`
 	Decision decisionStatus `json:"decision,omitempty"`
 	DecisionReasons []string `json:"decision_reasons,omitempty"`
