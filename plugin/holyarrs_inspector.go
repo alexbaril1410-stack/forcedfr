@@ -129,7 +129,7 @@ func handleHolyArrsGrab(ctx context.Context,ev pluginEvent,api *holyArrsClient,a
 		active:=false;for _,row:=range rows { if row.ID==id { active=row.Active;break } }
 		if !active { reason:="Le téléchargement est devenu inactif avant que le fichier vidéo soit complet ; l’analyse des sous-titres ne peut pas être garantie.";if saveErr:=saveReviewDecision(inspections,&record,reason);saveErr!=nil { return saveErr };if actionErr:=applyPendingDecisionAction(ctx,api,inspections,record);actionErr!=nil { return actionErr };return nil }
 	}
-	metadata,readBytes,err:=inspectHolyArrsMediaFile(root,relative,selected,allowPartial,16<<20)
+	metadata,readBytes,err:=inspectHolyArrsMediaFile(root,relative,selected,allowPartial,maxPartialReadBytes)
 	if err!=nil {
 		if errors.Is(err,errMetadataIncomplete) || errors.Is(err,errMediaFileNotReady) { return fmt.Errorf("waiting for enough media metadata bytes: %w",err) }
 		record.FileName=selected.Name;record.FileSize=selected.Size;record.ReadBytes=readBytes
