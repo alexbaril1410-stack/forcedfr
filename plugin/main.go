@@ -52,7 +52,7 @@ func main() {
 	if api!=nil {
 		checkCtx,cancel:=context.WithTimeout(ctx,10*time.Second);active,err:=api.reconcile(checkCtx);cancel()
 		if err!=nil { log.Printf("HolyArrs connectivity check failed; verify plugin token and API permissions: %v",err) } else { log.Printf("HolyArrs connectivity check passed: %d active torrent download(s) visible",active) }
-		migrationCtx,migrationCancel:=context.WithTimeout(ctx,20*time.Second);if err:=migrateLegacyTorrentOptionSnapshots(migrationCtx,api,cfg.dataDir,pieceOrders);err!=nil { log.Printf("legacy torrent option snapshot migration will be retried: %v",err) };migrationCancel()
+		migrationCtx,migrationCancel:=context.WithTimeout(ctx,20*time.Second);if err:=migrateLegacyTorrentOptionSnapshots(cfg.dataDir,pieceOrders,inspections);err!=nil { log.Printf("legacy torrent option snapshot migration will be retried: %v",err) };migrationCancel()
 		restoreAllHolyArrsPieceOrders(ctx,api,pieceOrders)
 	}
 	go readHolyArrsPluginEvents(ctx,os.Stdin,state,api,pending,cfg.downloadDirs,inspections,pieceOrders)
