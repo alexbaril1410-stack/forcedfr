@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestParseMatroskaMetadataExtractsAudioAndSubtitleTracks(t *testing.T) {
+func TestParseMatroskaMetadataIgnoresAudioAndExtractsSubtitles(t *testing.T) {
 	audio := ebmlElementBytes(0xAE,
 		ebmlElementBytes(0xD7, []byte{1}),
 		ebmlElementBytes(0x83, []byte{2}),
@@ -48,18 +48,11 @@ func TestParseMatroskaMetadataExtractsAudioAndSubtitleTracks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseMatroskaMetadata() error = %v", err)
 	}
-	if got.Container != "matroska" || len(got.Tracks) != 3 {
+	if got.Container != "matroska" || len(got.Tracks) != 2 {
 		t.Fatalf("metadata = %+v", got)
 	}
-	if got.Tracks[0].Type != 2 || got.Tracks[0].Language != "fra" || got.Tracks[0].Channels != 2 || got.Tracks[0].SampleRate != 48000 {
-		t.Fatalf("audio track = %+v", got.Tracks[0])
-	}
-	if got.Tracks[1].Type != 17 || got.Tracks[1].LanguageIETF != "fr-FR" || !got.Tracks[1].Forced || !got.Tracks[1].Default {
-		t.Fatalf("subtitle track = %+v", got.Tracks[1])
-	}
-	if got.Tracks[2].Type != 1 || got.Tracks[2].Width != 1920 || got.Tracks[2].Height != 1080 || got.Tracks[2].TransferCharacteristics != 16 || got.Tracks[2].ColourPrimaries != 9 || got.Tracks[2].MaxCLL != 1000 {
-		t.Fatalf("video track = %+v", got.Tracks[2])
-	}
+	if got.Tracks[0].Type != 17 || got.Tracks[0].LanguageIETF != "fr-FR" || !got.Tracks[0].Forced || !got.Tracks[0].Default { t.Fatalf("subtitle track = %+v", got.Tracks[0]) }
+	if got.Tracks[1].Type != 1 || got.Tracks[1].Width != 1920 || got.Tracks[1].Height != 1080 || got.Tracks[1].TransferCharacteristics != 16 || got.Tracks[1].ColourPrimaries != 9 || got.Tracks[1].MaxCLL != 1000 { t.Fatalf("video track = %+v", got.Tracks[1]) }
 }
 
 func TestParseMatroskaMetadataReturnsIncompleteForTruncatedTracks(t *testing.T) {
