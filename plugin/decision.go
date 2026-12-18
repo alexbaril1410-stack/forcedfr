@@ -17,7 +17,6 @@ const (
 )
 
 type decisionPolicy struct {
-	RequiredAudioLanguages []string
 	RequiredForcedSubtitleLanguages []string
 }
 
@@ -29,7 +28,6 @@ type decisionResult struct {
 
 func decisionPolicyFromEnvironment() decisionPolicy {
 	return decisionPolicy{
-		RequiredAudioLanguages: parseLanguageList(os.Getenv("HOLYARRS_PLUGIN_SETTING_REQUIRED_AUDIO_LANGUAGES")),
 		RequiredForcedSubtitleLanguages: parseLanguageList(os.Getenv("HOLYARRS_PLUGIN_SETTING_REQUIRED_FORCED_SUBTITLE_LANGUAGES")),
 	}
 }
@@ -113,37 +111,9 @@ func evaluateMedia(metadata mediaMetadata, policy decisionPolicy) decisionResult
 		addReview("Aucune piste vidéo identifiable dans les métadonnées.")
 	}
 
-	if len(policy.RequiredAudioLanguages) == 0 && len(policy.RequiredForcedSubtitleLanguages) == 0 {
-		addReview("Aucun critère de langue audio ou de sous-titres forcés n'est configuré.")
+	if len(policy.RequiredForcedSubtitleLanguages) == 0 {
+		addReview("Aucune langue de sous-titres forcés attendue n'est configurée.")
 		return result
-	}
-
-	audioTracks := tracksOfType(metadata.Tracks, 2)
-	for _, rawWanted := range policy.RequiredAudioLanguages {
-		wanted := canonicalLanguage(rawWanted)
-		if wanted == "" {
-			addReview("Une langue audio obligatoire configurée est invalide.")
-			continue
-		}
-		found := false
-		unknown := false
-		for _, track := range audioTracks {
-			lang := trackLanguage(track)
-			if lang == "" {
-				unknown = true
-				continue
-			}
-			if lang == wanted {
-				found = true
-			}
-		}
-		if !found {
-			if unknown || len(audioTracks) == 0 {
-				addReview(fmt.Sprintf("Impossible de confirmer la présence d'une piste audio en %s.", wanted))
-			} else {
-				addReject(fmt.Sprintf("Aucune piste audio en %s n'est présente.", wanted))
-			}
-		}
 	}
 
 	subtitleTracks := tracksOfType(metadata.Tracks, 17)
@@ -224,11 +194,3 @@ func hasMissingRequiredForcedSubtitle(result decisionResult) bool {
 	return false
 }
 
-func hasMissingRequiredAudio(result decisionResult) bool {
-	for _, reason := range result.Reasons {
-		if strings.HasPrefix(reason, "Aucune piste audio en ") {
-			return true
-		}
-	}
-	return false
-}
