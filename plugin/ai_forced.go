@@ -141,10 +141,6 @@ func newGroqBraveClientFromEnvironment() (*groqBraveClient, error) {
 }
 
 func environmentSetting(key string) string {
-	return strings.TrimSpace(getenv("HOLYARRS_PLUGIN_SETTING_" + key))
-}
-
-func environmentSetting(key string) string {
 	return strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_" + key))
 }
 
