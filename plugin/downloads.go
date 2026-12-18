@@ -55,8 +55,8 @@ func (p holyArrsGrabPayload) downloadID() int64 {
 const recoveryEventIDPrefix int64 = 1 << 62
 
 func recoveryGrabEvent(row holyArrsDownload) (pluginEvent, error) {
- if row.ID <= 0 || row.ID >= recoveryEventIDPrefix || row.TitleID <= 0 || row.Hash == "" {
-  return pluginEvent{}, fmt.Errorf("active download row is missing a safe id, title id or torrent hash")
+ if row.ID <= 0 || row.ID >= recoveryEventIDPrefix || row.TitleID <= 0 {
+  return pluginEvent{}, fmt.Errorf("active download row is missing a safe id or title id")
  }
  slotIDs := make([]int64, 0, len(row.Episodes))
  for _, episode := range row.Episodes {
