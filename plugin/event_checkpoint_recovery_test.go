@@ -13,7 +13,7 @@ import (
 func TestGrabReplayAfterCheckpointWriteFailureDoesNotReinspectOrRepeatDecision(t *testing.T) {
 	t.Setenv("HOLYARRS_PLUGIN_SETTING_DECISION_MODE", "observe")
 	const eventID = int64(711)
-	const hash = "checkpoint-replay-hash"
+	const key = holyArrsDownloadKey(42)
 
 	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "saved inspection should avoid remote lookups", http.StatusInternalServerError)
@@ -27,7 +27,7 @@ func TestGrabReplayAfterCheckpointWriteFailureDoesNotReinspectOrRepeatDecision(t
 	dataDir := t.TempDir()
 	inspections := newInspectionStore(dataDir)
 	record := inspectionRecord{
-		EventID: eventID, DownloadID: 42, TitleID: 123, Hash: hash,
+		EventID: eventID, DownloadID: 42, TitleID: 123, Key: key,
 		Status: "metadata_ready", Decision: decisionPass, ActionState: "not_required",
 	}
 	if err := inspections.put(record); err != nil {
@@ -36,7 +36,7 @@ func TestGrabReplayAfterCheckpointWriteFailureDoesNotReinspectOrRepeatDecision(t
 	pending := newPendingGrabStore(dataDir)
 	event := pluginEvent{
 		Event: "download.grab", ID: eventID,
-		Payload: json.RawMessage(`{"movie":{"id":123}}`),
+		Payload: json.RawMessage(`{"movie":{"id":123},"data":{"download_id":42}}`),
 	}
 	encoded, err := json.Marshal(event)
 	if err != nil {
@@ -50,7 +50,7 @@ func TestGrabReplayAfterCheckpointWriteFailureDoesNotReinspectOrRepeatDecision(t
 		t.Fatal(err)
 	}
 	failedCheckpoint := newEventState(blocker)
-	readPluginEvents(context.Background(), bytes.NewReader(append(encoded, '\n')), failedCheckpoint, api, nil, pending, nil, inspections, newTorrentOptionStore(dataDir))
+	readHolyArrsPluginEvents(context.Background(), bytes.NewReader(append(encoded, '\n')), failedCheckpoint, api, pending, nil, inspections, newPieceOrderStore(dataDir))
 	if failedCheckpoint.last() != 0 {
 		t.Fatalf("failed checkpoint advanced in memory to %d", failedCheckpoint.last())
 	}
@@ -72,14 +72,14 @@ func TestGrabReplayAfterCheckpointWriteFailureDoesNotReinspectOrRepeatDecision(t
 	if err := restartedInspections.load(); err != nil {
 		t.Fatal(err)
 	}
-	readPluginEvents(context.Background(), bytes.NewReader(append(encoded, '\n')), restartedCheckpoint, api, nil, restartedPending, nil, restartedInspections, newTorrentOptionStore(dataDir))
+	readHolyArrsPluginEvents(context.Background(), bytes.NewReader(append(encoded, '\n')), restartedCheckpoint, api, restartedPending, nil, restartedInspections, newPieceOrderStore(dataDir))
 	if restartedCheckpoint.last() != eventID {
 		t.Fatalf("replayed event checkpoint = %d, want %d", restartedCheckpoint.last(), eventID)
 	}
 	if got := restartedPending.list(); len(got) != 0 {
 		t.Fatalf("replayed event unexpectedly remained pending: %+v", got)
 	}
-	if saved, ok := restartedInspections.get(hash); !ok || saved.Decision != decisionPass || saved.Status != "metadata_ready" {
+	if saved, ok := restartedInspections.get(key); !ok || saved.Decision != decisionPass || saved.Status != "metadata_ready" {
 		t.Fatalf("saved decision changed after replay: %+v, found=%v", saved, ok)
 	}
 }
