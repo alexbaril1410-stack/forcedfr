@@ -214,3 +214,21 @@ func decisionModeFromEnvironment() string {
 	}
 	return "observe"
 }
+
+func hasMissingRequiredForcedSubtitle(result decisionResult) bool {
+	for _, reason := range result.Reasons {
+		if strings.HasPrefix(reason, "Aucune piste de sous-titres explicitement forcée en ") {
+			return true
+		}
+	}
+	return false
+}
+
+func hasMissingRequiredAudio(result decisionResult) bool {
+	for _, reason := range result.Reasons {
+		if strings.HasPrefix(reason, "Aucune piste audio en ") {
+			return true
+		}
+	}
+	return false
+}
