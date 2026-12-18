@@ -14,7 +14,7 @@ Le plugin dispose maintenant d'un client HTTP HolyArrs authentifié, lit la vue 
 - Hôte qBittorrent ajouté à la liste des hôtes autorisés par HolyArrs.
 - Mode de fonctionnement : `observe` (par défaut, aucune action distante) ou `enforce` (refus/recherche suivante et pause des cas REVIEW).
 - Langues audio et langues de sous-titres forcés attendues, sous forme de codes séparés par des virgules.
-- Facultatif : clé API Groq + Brave Search (champ secret), modèle, langue cible des sous-titres forcés et seuil de confiance. L'hôte `api.openai.com` doit être autorisé dans les permissions réseau HolyArrs.
+- Facultatif : clé API Groq + Brave Search (champ secret), modèle, langue cible des sous-titres forcés et seuil de confiance. L'hôte `api.api.groq.com et api.search.brave.com` doit être autorisé dans les permissions réseau HolyArrs.
 
 Le chemin choisi dans les permissions doit correspondre à un chemin réellement visible depuis l'environnement du plugin. Si qBittorrent voit `/downloads` alors que le plugin voit un autre chemin, renseigner la correspondance dans le réglage « Correspondance des chemins qBittorrent », une ligne par volume au format `chemin_qBittorrent=chemin_autorisé_plugin`. La cible doit rester dans un volume approuvé.
 
@@ -33,7 +33,7 @@ Le manifeste demande uniquement les permissions nécessaires aux opérations ré
 - Les lectures partielles vérifient les pièces terminées et les chemins autorisés avant d'ouvrir le fichier ; les lectures sont limitées à 32 Mio par plage.
 - Les résultats d'inspection sont conservés dans `inspections.json` avec les statuts internes `metadata_ready` ou `review_required`, la décision, ses raisons et l'état de l'action distante.
 - Les réglages « Langues audio obligatoires » et « Langues de sous-titres forcés obligatoires » acceptent des codes de langue séparés par des virgules. La configuration vide ne valide aucune exigence : elle produit REVIEW pour éviter un PASS sans critères.
-- L'analyse IA est facultative : clé Groq + Brave Search dans un champ secret, modèle configurable (par défaut `gpt-6.2-sol`), langue cible (par défaut `fra`) et seuil de confiance configurable (0,80 par défaut). Le manifeste demande l'autorisation réseau pour `api.openai.com`.
+- L'analyse IA est facultative : clés Groq et Brave Search dans un champ secret, modèle configurable (par défaut `gpt-6.2-sol`), langues audio et sous-titres sélectionnées dans HolyArrs et seuil de confiance configurable (0,80 par défaut). Le manifeste demande l'autorisation réseau pour `api.api.groq.com et api.search.brave.com`.
 - La requête IA ne transmet pas les fichiers ni les chemins de téléchargement. Elle transmet uniquement les métadonnées du titre, le nom de la release, les pistes détectées, les anomalies et les résultats documentaires Brave Search. La confiance renvoyée par le modèle est une estimation déclarative, pas une mesure statistiquement calibrée ; elle ne suffit pas à elle seule à valider un cas incertain.
 - Le refus HolyArrs utilise les paramètres explicites de refus, suppression du téléchargement et recherche suivante. Avant un nouvel appel après redémarrage, le plugin vérifie que le téléchargement est toujours actif.
 - Avant d'accepter un torrent, le chemin renvoyé par qBittorrent doit être résolu vers l'un des dossiers explicitement autorisés ; toute cible extérieure est refusée.
