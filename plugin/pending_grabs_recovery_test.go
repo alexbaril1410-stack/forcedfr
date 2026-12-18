@@ -53,7 +53,7 @@ func TestPendingGrabIsRetriedAfterCheckpointAndRestart(t *testing.T) {
 func TestPendingGrabRemainsQueuedWhenHolyArrsClientUnavailable(t *testing.T) {
  dir := t.TempDir()
  pending := newPendingGrabStore(dir)
- event := pluginEvent{Event: "download.grab", ID: 202, Payload: json.RawMessage(`{"movie":{"id":123}}`)}
+ event := pluginEvent{Event: "download.grab", ID: 202, Payload: json.RawMessage(`{"movie":{"id":123},"data":{"download_id":202}}`)}
  if err := pending.put(event); err != nil { t.Fatal(err) }
  processHolyArrsPendingGrabs(context.Background(), pending, nil, nil, newInspectionStore(dir), newPieceOrderStore(dir))
  got := pending.list()
