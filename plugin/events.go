@@ -394,14 +394,29 @@ func evaluatePersistedMetadata(ctx context.Context, api *holyArrsClient, inspect
 			record.AIError = clientErr.Error()
 			decision.Reasons = append(decision.Reasons, "Analyse Groq/Brave non configurée : le constat technique est conservé.")
 		} else {
-			assessment, assessErr := aiClient.assess(ctx, titleContext, record.ReleaseName, metadata, policy, decision.Reasons)
-			if assessErr != nil {
-				record.AIError = assessErr.Error()
+			cacheKey, cacheKeyErr := anomalyAssessmentCacheKey(titleContext, record.ReleaseName, metadata, policy, decision.Reasons, aiClient.groqModel)
+			if cacheKeyErr != nil {
+				record.AIError = cacheKeyErr.Error()
 				decision.Status = decisionReview
-				decision.Reasons = append(decision.Reasons, "L'analyse Groq/Brave n'a pas permis de qualifier la non-conformité : "+assessErr.Error()+" Vérification nécessaire.")
+				decision.Reasons = append(decision.Reasons, "Impossible de préparer le cache de l'analyse IA : "+cacheKeyErr.Error())
 			} else {
-				record.AIForcedAssessment = &assessment
-				decision = applyAnomalyAssessment(decision, assessment, aiConfidenceThresholdFromEnvironment())
+				assessment, cached := inspections.getAIAssessment(cacheKey, aiClient.groqModel, time.Now().UTC())
+				if cached {
+					log.Printf("AI assessment cache hit for download %d", record.DownloadID)
+				} else {
+					assessment, assessErr := aiClient.assess(ctx, titleContext, record.ReleaseName, metadata, policy, decision.Reasons)
+					if assessErr != nil {
+						record.AIError = assessErr.Error()
+						decision.Status = decisionReview
+						decision.Reasons = append(decision.Reasons, "L'analyse Groq/Brave n'a pas permis de qualifier la non-conformité : "+assessErr.Error()+" Vérification nécessaire.")
+					} else if cacheErr := inspections.putAIAssessment(cacheKey, assessment, time.Now().UTC()); cacheErr != nil {
+						log.Printf("could not persist AI assessment cache for download %d: %v", record.DownloadID, cacheErr)
+					}
+				}
+				if decision.Status != decisionReview || cached {
+					record.AIForcedAssessment = &assessment
+					decision = applyAnomalyAssessment(decision, assessment, aiConfidenceThresholdFromEnvironment())
+				}
 			}
 		}
 	}
