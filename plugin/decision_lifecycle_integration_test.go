@@ -84,7 +84,7 @@ func TestDecisionActionLifecycleAcrossPersistedStore(t *testing.T) {
 			if err := reloaded.load(); err != nil {
 				t.Fatal(err)
 			}
-			saved, ok := reloaded.get(record.Hash)
+			saved, ok := reloaded.get(inspectionStorageKey(record))
 			if !ok {
 				t.Fatal("inspection was not persisted")
 			}
@@ -291,7 +291,7 @@ func TestGrabRecoveryAppliesPersistedMetadataReadyDecisionAfterRestart(t *testin
 	dataDir := t.TempDir()
 	store := newInspectionStore(dataDir)
 	record := inspectionRecord{
-		EventID: 77, DownloadID: 42, TitleID: 7, Hash: "metadata-ready-before-action",
+		EventID: 77, DownloadID: 42, TitleID: 7, Key: holyArrsDownloadKey(42),
 		Status: "metadata_ready", Decision: decisionReject, ActionState: "pending",
 	}
 	if err := store.put(record); err != nil {
@@ -309,8 +309,8 @@ func TestGrabRecoveryAppliesPersistedMetadataReadyDecisionAfterRestart(t *testin
 		t.Fatalf("reloaded inspection = %+v, exists=%v; want metadata_ready/pending", persisted, ok)
 	}
 
-	ev := pluginEvent{Event: "download.grab", ID: record.EventID}
-	if err := handlePluginEvent(context.Background(), ev, api, nil, nil, reloaded, newTorrentOptionStore(dataDir)); err != nil {
+	ev := pluginEvent{Event: "download.grab", ID: record.EventID, Payload: json.RawMessage(`{"movie":{"id":7},"data":{"download_id":42}}`)}
+	if err := handleHolyArrsGrab(context.Background(), ev, api, nil, reloaded, newPieceOrderStore(dataDir)); err != nil {
 		t.Fatalf("recover saved decision from grab event: %v", err)
 	}
 	applied, ok := reloaded.get(record.Hash)
@@ -326,7 +326,7 @@ func TestGrabRecoveryAppliesPersistedMetadataReadyDecisionAfterRestart(t *testin
 	if err := restartedAgain.load(); err != nil {
 		t.Fatal(err)
 	}
-	if err := handlePluginEvent(context.Background(), ev, api, nil, nil, restartedAgain, newTorrentOptionStore(dataDir)); err != nil {
+	if err := handleHolyArrsGrab(context.Background(), ev, api, nil, restartedAgain, newPieceOrderStore(dataDir)); err != nil {
 		t.Fatalf("replay completed grab after second restart: %v", err)
 	}
 	if removeCalls != 1 {
