@@ -37,9 +37,7 @@ func queueMissedDownloadRecovery(ctx context.Context, api *holyArrsClient, pendi
   }
   if row.ID <= 0 { continue } // Outside torrents have no HolyArrs download ID.
   if row.TitleID <= 0 { return fmt.Errorf("HolyArrs download %d has no title id; keeping full reconciliation pending",row.ID) }
-  if _, alreadyInspected := inspections.get(holyArrsDownloadKey(row.ID)); alreadyInspected { continue }
-  // Preserve 0.1.4 inspection history keyed by the legacy torrent hash.
-  if row.Hash != "" { if _, legacyInspected := inspections.get(row.Hash); legacyInspected { continue } }
+  if _, alreadyInspected := inspections.getByDownloadID(row.ID); alreadyInspected { continue }
   recovered, err := recoveryGrabEvent(row)
   if err != nil {
    return fmt.Errorf("build recovery event for HolyArrs download %d: %w", row.ID, err)
