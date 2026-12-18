@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -68,7 +69,7 @@ func restoreAllHolyArrsPieceOrders(ctx context.Context,api *holyArrsClient,store
 
 func handleHolyArrsGrab(ctx context.Context,ev pluginEvent,api *holyArrsClient,approvedDirs []string,inspections *inspectionStore,pieceOrders *pieceOrderStore) error {
 	if api==nil || inspections==nil { return fmt.Errorf("HolyArrs API or inspection store is unavailable") }
-	var payload holyArrsGrabPayload;if err:=jsonUnmarshal(ev.Payload,&payload);err!=nil { return fmt.Errorf("decode grab payload: %w",err) }
+	var payload holyArrsGrabPayload;if err:=json.Unmarshal(ev.Payload,&payload);err!=nil { return fmt.Errorf("decode grab payload: %w",err) }
 	id:=payload.downloadID();if id<=0 { return fmt.Errorf("grab event has no payload.data.download_id; HolyArrs 1.4.0 or later is required") }
 	titleID:=payload.titleID();if titleID<=0 { return fmt.Errorf("grab event has no usable title id") }
 	key:=holyArrsDownloadKey(id)
