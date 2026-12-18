@@ -25,7 +25,7 @@ func TestHolyArrsGrabInspectsForcedSubtitlesAndRestoresPieceOrder(t *testing.T) 
 		if r.Header.Get("Authorization")!="Bearer test-token" { t.Errorf("missing plugin bearer token") }
 		switch r.Method+" "+r.URL.Path {
 		case "GET /api/v1/downloads/view":
-			_ = json.NewEncoder(w).Encode(map[string]any{"downloads":[]any{map[string]any{"id":42,"title_id":7,"title":"Film","name":"Film.2026.1080p","protocol":"torrent","downloader_id":3,"hash":"migration-only","active":true,"state":"downloading"}}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"downloads":[]any{map[string]any{"id":42,"title_id":7,"title":"Film","name":"Film.2026.1080p","protocol":"torrent","active":true,"state":"downloading"}}})
 		case "GET /api/v1/titles/7":
 			_ = json.NewEncoder(w).Encode(holyArrsTitleMetadata{ID:7,Kind:"movie",Name:"Film"})
 		case "GET /api/v1/downloads/42/detail":
