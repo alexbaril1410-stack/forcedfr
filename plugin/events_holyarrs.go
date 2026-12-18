@@ -52,5 +52,6 @@ func validateHolyArrsGrabEvent(ev pluginEvent) error {
 	if ev.Event!="download.grab" || ev.ID<=0 { return fmt.Errorf("invalid HolyArrs grab event") }
 	var payload holyArrsGrabPayload;if err:=json.Unmarshal(ev.Payload,&payload);err!=nil { return err }
 	if payload.downloadID()<=0 { return fmt.Errorf("grab event has no download_id") }
+	if payload.titleID()<=0 { return fmt.Errorf("grab event has no usable title id") }
 	return nil
 }
