@@ -80,13 +80,14 @@ func (s *inspectionStore) load() error {
 	}
 
 	var cached map[string]aiCacheEntry
+	var cacheLoadErr error
 	cacheRaw, cacheErr := os.ReadFile(filepath.Join(s.dataDir, "ai-assessments.json"))
 	if errors.Is(cacheErr, os.ErrNotExist) {
 		cached = make(map[string]aiCacheEntry)
 	} else if cacheErr != nil {
-		return fmt.Errorf("read AI assessment cache: %w", cacheErr)
+		cacheLoadErr = fmt.Errorf("read AI assessment cache: %w", cacheErr)
 	} else if err := json.Unmarshal(cacheRaw, &cached); err != nil {
-		return fmt.Errorf("decode AI assessment cache: %w", err)
+		cacheLoadErr = fmt.Errorf("decode AI assessment cache: %w", err)
 	}
 	if cached == nil {
 		cached = make(map[string]aiCacheEntry)
@@ -96,7 +97,7 @@ func (s *inspectionStore) load() error {
 	s.records = saved
 	s.aiCache = cached
 	s.mu.Unlock()
-	return nil
+	return cacheLoadErr
 }
 
 func (s *inspectionStore) get(hash string) (inspectionRecord, bool) {
