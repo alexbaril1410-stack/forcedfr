@@ -227,6 +227,21 @@ func buildBraveQueries(input anomalyAssessmentInput) []string {
 	return queries
 }
 
+func languageSearchName(code string) string {
+	names := map[string]string{
+		"fr": "French", "en": "English", "de": "German", "es": "Spanish",
+		"it": "Italian", "pt": "Portuguese", "ja": "Japanese", "ko": "Korean",
+		"zh": "Chinese", "ru": "Russian", "nl": "Dutch", "ar": "Arabic",
+		"pl": "Polish", "sv": "Swedish", "da": "Danish", "no": "Norwegian",
+		"fi": "Finnish", "cs": "Czech", "hu": "Hungarian", "tr": "Turkish",
+		"el": "Greek", "he": "Hebrew", "th": "Thai", "vi": "Vietnamese",
+		"uk": "Ukrainian", "ro": "Romanian", "bg": "Bulgarian", "hr": "Croatian",
+		"sr": "Serbian", "sk": "Slovak", "sl": "Slovenian", "id": "Indonesian",
+	}
+	if name, ok := names[code]; ok { return name }
+	return code
+}
+
 func (c *groqBraveClient) search(ctx context.Context, queries []string) ([]aiSource, error) {
 	if len(queries) == 0 { return nil, fmt.Errorf("aucune requête de recherche exploitable") }
 	seen := make(map[string]bool)
