@@ -43,3 +43,10 @@ func TestGrabRemainsPendingWhenHolyArrsAPIUnavailable(t *testing.T) {
 	if state.last()!=event.ID { t.Fatalf("event checkpoint=%d, want %d",state.last(),event.ID) }
 	if _,ok:=inspections.get(holyArrsDownloadKey(55));ok { t.Fatal("no inspection should be persisted while HolyArrs API is unavailable") }
 }
+
+func TestInvalidGrabWithoutNativeDownloadIDIsNotQueued(t *testing.T) {
+	dir:=t.TempDir();state:=newEventState(dir);if err:=state.load();err!=nil { t.Fatal(err) };pending:=newPendingGrabStore(dir)
+	event:=pluginEvent{Event:"download.grab",ID:88,Payload:json.RawMessage(`{"movie":{"id":123}}`)};encoded,err:=json.Marshal(event);if err!=nil { t.Fatal(err) }
+	readHolyArrsPluginEvents(context.Background(),strings.NewReader(string(encoded)),state,nil,pending,nil,newInspectionStore(dir),newPieceOrderStore(dir))
+	if len(pending.list())!=0 { t.Fatalf("invalid grab was queued: %+v",pending.list()) };if state.last()!=event.ID { t.Fatalf("checkpoint=%d, want %d",state.last(),event.ID) }
+}
