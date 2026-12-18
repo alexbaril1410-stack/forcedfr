@@ -49,6 +49,10 @@ type inspectionPageRow struct {
 	ReadBytes           int64
 	CapturedAt           string
 	HistoryCount         int
+	AIConclusion        string
+	AIConfidence        string
+	AIReason            string
+	AISources           []aiSource
 }
 
 var inspectionPageTemplate = template.Must(template.New("inspection-page").Parse(`<!doctype html>
@@ -72,6 +76,8 @@ article{border:1px solid color-mix(in srgb,CanvasText 18%,transparent);border-ra
 h2{font-size:1.08rem;margin:0 0 5px}.meta{font-size:.84rem;color:GrayText}
 .tags{display:flex;gap:7px;flex-wrap:wrap}.tag{font-size:.8rem;border-radius:6px;padding:4px 7px;background:color-mix(in srgb,CanvasText 9%,Canvas)}
 .reason{margin:12px 0 0;line-height:1.5;overflow-wrap:anywhere}
+.ai{margin-top:12px;padding:12px;border-radius:10px;background:color-mix(in srgb,CanvasText 6%,Canvas);line-height:1.5}
+.ai ul{margin:8px 0 0;padding-left:20px}.ai a{overflow-wrap:anywhere}
 .details{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:.85rem;color:GrayText}
 .empty{border:1px dashed color-mix(in srgb,CanvasText 28%,transparent);border-radius:12px;padding:28px;text-align:center;color:GrayText}
 .actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}.resume{background:color-mix(in srgb,CanvasText 10%,Canvas);font-weight:600}.action-result{font-size:.85rem;color:GrayText}
@@ -99,6 +105,7 @@ footer{margin-top:22px;color:GrayText;font-size:.82rem}
 <div class="tags"><span class="tag">{{.Decision}}</span><span class="tag">{{.Status}}</span></div>
 </div>
 {{if .Reason}}<p class="reason">{{.Reason}}</p>{{end}}
+{{if .AIReason}}<section class="ai"><strong>Analyse Groq : {{.AIConclusion}} ({{.AIConfidence}})</strong><p>{{.AIReason}}</p>{{if .AISources}}<div><strong>Sources Brave Search</strong><ul>{{range .AISources}}<li><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a></li>{{end}}</ul></div>{{end}}</section>{{end}}
 <div class="details">
 <span>{{.TrackCount}} piste(s) détectée(s)</span>
 <span>{{.ReadBytes}} octets analysés</span>
@@ -157,6 +164,12 @@ func renderInspectionPage(records []inspectionRecord) ([]byte, error) {
 			ReadBytes: record.ReadBytes,
 			CapturedAt: record.CapturedAt.UTC().Format(time.RFC3339),
 			HistoryCount: len(record.History),
+		}
+		if record.AIForcedAssessment != nil {
+			row.AIConclusion = string(record.AIForcedAssessment.Conclusion)
+			row.AIConfidence = fmt.Sprintf("%.0f%%", record.AIForcedAssessment.Confidence*100)
+			row.AIReason = record.AIForcedAssessment.Reason
+			row.AISources = append([]aiSource(nil), record.AIForcedAssessment.Sources...)
 		}
 		if row.Title == "" { row.Title = "Titre non renseigné" }
 		if row.Decision == "" { row.Decision = "En attente" }
