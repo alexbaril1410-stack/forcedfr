@@ -4,6 +4,7 @@ import (
  "context"
  "fmt"
  "log"
+ "strings"
 )
 
 const maxMissedRecoveryDownloads = 500
@@ -32,7 +33,7 @@ func queueMissedDownloadRecovery(ctx context.Context, api *holyArrsClient, pendi
 
  queued := 0
  for _, row := range rows {
-  if !row.Active || row.Protocol != "torrent" {
+  if !row.Active || row.Protocol != "torrent" || strings.EqualFold(row.Kind,"artist") {
    continue
   }
   if row.ID <= 0 { continue } // Outside torrents have no HolyArrs download ID.
