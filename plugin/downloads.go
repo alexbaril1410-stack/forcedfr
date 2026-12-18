@@ -98,7 +98,7 @@ func (c *holyArrsClient) matchGrab(ctx context.Context, payload json.RawMessage)
 		if row.ID != downloadID { continue }
 		if row.TitleID != titleID { return holyArrsDownload{}, fmt.Errorf("download %d title id does not match the grab event", downloadID) }
 		if !row.Active || row.Protocol != "torrent" { return holyArrsDownload{}, fmt.Errorf("HolyArrs download %d is not an active torrent", downloadID) }
-		if row.DownloaderID <= 0 || row.Hash == "" { return holyArrsDownload{}, fmt.Errorf("HolyArrs download %d is missing downloader metadata", downloadID) }
+		
 		return row, nil
 	}
 	return holyArrsDownload{}, fmt.Errorf("HolyArrs download %d is not present in the active downloads view", downloadID)
