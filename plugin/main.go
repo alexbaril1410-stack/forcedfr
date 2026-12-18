@@ -40,6 +40,7 @@ func validateConfig(cfg config) error {
 
 func main() {
 	cfg:=loadConfig()
+	if strings.TrimSpace(cfg.dataDir)=="" { log.Print("HOLYARRS_PLUGIN_DATA is missing; refusing to start without durable event storage");return }
 	if cfg.dataDir!="" { if err:=os.MkdirAll(filepath.Clean(cfg.dataDir),0o700);err!=nil { log.Printf("cannot prepare plugin data directory: %v",err) } }
 	for _,diagnostic:=range diagnoseConfiguration(cfg) { status:="OK";if !diagnostic.OK { status="ERREUR" };log.Printf("configuration [%s] %s: %s",status,diagnostic.Name,diagnostic.Message) }
 	ctx,stop:=signal.NotifyContext(context.Background(),syscall.SIGTERM,os.Interrupt);defer stop()
