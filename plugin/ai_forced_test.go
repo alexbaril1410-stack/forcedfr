@@ -50,7 +50,7 @@ func TestGroqBraveAssessmentUsesSelectedLanguagesAndSources(t *testing.T) {
 		http:server.Client(), requestMu:&sync.Mutex{},
 	}
 	year := 2024
-	title := holyArrsTitleMetadata{ID:7, Name:"Example Film", Kind:"movie", Year:\u0026year, OriginalLanguage:stringPointer("en")}
+	title := holyArrsTitleMetadata{ID:7, Name:"Example Film", Kind:"movie", Year:&year, OriginalLanguage:stringPointer("en")}
 	metadata := mediaMetadata{Container:"matroska", Tracks:[]mediaTrackMetadata{{Type:1},{Type:2,Language:"eng"}}}
 	policy := decisionPolicy{RequiredAudioLanguages:[]string{"de"}}
 	got, err := client.assess(context.Background(),title,"Example.Film.2024.1080p",metadata,policy,[]string{"Aucune piste audio en de n'est présente."})
