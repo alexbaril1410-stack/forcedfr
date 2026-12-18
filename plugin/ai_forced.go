@@ -429,4 +429,12 @@ func aiConfidenceThresholdFromEnvironment() float64 {
 	return threshold
 }
 
+func truncateText(value string, limit int) string {
+	value = strings.TrimSpace(value)
+	if limit <= 0 { return "" }
+	runes := []rune(value)
+	if len(runes) <= limit { return value }
+	return string(runes[:limit])
+}
+
 func maxInt(a, b int) int { if a > b { return a }; return b }
