@@ -18,6 +18,7 @@ func TestManifestRequestsOnlyRequiredPluginPermissions(t *testing.T) {
 			Actions []string `json:"actions"`
 			Events  []string `json:"events"`
 		} `json:"access"`
+		Settings []struct { Key string `json:"key"` } `json:"settings"`
 	}
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		t.Fatal(err)
