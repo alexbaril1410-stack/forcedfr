@@ -386,7 +386,7 @@ func evaluatePersistedMetadata(ctx context.Context, api *holyArrsClient, inspect
 	// L'IA n'intervient que lorsqu'une non-conformité a été détectée par
 	// l'analyse technique. Elle vérifie alors si cet écart est normal pour
 	// le titre et l'édition, en s'appuyant sur Brave Search puis Groq.
-	if decision.Status == decisionReject {
+	if decision.Status == decisionReject && hasMissingRequiredForcedSubtitle(decision) {
 		aiClient, clientErr := newGroqBraveClientFromEnvironment()
 		if clientErr != nil {
 			// Sans clés IA, conserver le constat déterministe : les critères
