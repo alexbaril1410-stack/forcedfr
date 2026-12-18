@@ -43,7 +43,7 @@ func (c *holyArrsClient) get(ctx context.Context, apiPath string) ([]byte, error
  body, err := io.ReadAll(io.LimitReader(resp.Body, (8<<20)+1))
  if err != nil { return nil, fmt.Errorf("read HolyArrs response: %w", err) }
  if len(body) > 8<<20 { return nil, fmt.Errorf("HolyArrs response exceeds 8 MiB") }
- if resp.StatusCode < 200 || resp.StatusCode >= 300 { return nil, fmt.Errorf("HolyArrs API returned HTTP %d", resp.StatusCode) }
+ if resp.StatusCode < 200 || resp.StatusCode >= 300 { return nil, &holyArrsAPIError{StatusCode: resp.StatusCode} }
  return body, nil
 }
 
