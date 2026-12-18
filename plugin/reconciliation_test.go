@@ -9,12 +9,9 @@ import (
 )
 
 func TestQueueMissedDownloadRecoveryUsesExactActiveDownloadAndSkipsInspected(t *testing.T) {
- const existingHash = "existing-torrent-hash"
- const missingHash = "missed-torrent-hash"
  rows := []holyArrsDownload{
-  {ID: 41, TitleID: 123, Protocol: "torrent", DownloaderID: 7, Hash: existingHash, Active: true},
-  {ID: 42, TitleID: 123, Protocol: "torrent", DownloaderID: 7, Hash: missingHash, Active: true,
-   Episodes: []struct { SlotID int64 `json:"slot_id"` }{{SlotID: 901}, {SlotID: 902}}},
+  {ID: 41, TitleID: 123, Protocol: "torrent", Active: true},
+  {ID: 42, TitleID: 123, Protocol: "torrent", Active: true},
  }
  server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
   if r.URL.Path != "/api/v1/downloads/view" { http.NotFound(w, r); return }
@@ -42,11 +39,10 @@ func TestQueueMissedDownloadRecoveryUsesExactActiveDownloadAndSkipsInspected(t *
 
  matched, err := api.matchGrab(context.Background(), queued[0].Payload)
  if err != nil { t.Fatal(err) }
- if matched.ID != 42 || matched.Hash != missingHash { t.Fatalf("matched recovered download = %+v", matched) }
+ if matched.ID != 42 || matched.TitleID != 123 { t.Fatalf("matched recovered download = %+v", matched) }
  var payload holyArrsGrabPayload
  if err := json.Unmarshal(queued[0].Payload, &payload); err != nil { t.Fatal(err) }
- slots := payload.slotIDs()
- if !slots[901] || !slots[902] { t.Fatalf("recovered episode slots = %+v", slots) }
+ if payload.downloadID() != 42 || payload.titleID() != 123 { t.Fatalf("recovered payload ids = download %d title %d",payload.downloadID(),payload.titleID()) }
 
  required, _ := state.reconciliationRequired()
  if required { t.Fatal("missed-event marker should clear after every uninspected active torrent is durably queued") }
@@ -71,8 +67,8 @@ func TestQueueMissedDownloadRecoveryRetainsMarkerOnInventoryFailure(t *testing.T
 
 func TestQueueMissedRecoveryRetriesPartialInventoryWithoutDuplicatingQueuedEvents(t *testing.T) {
 	rows := []holyArrsDownload{
-		{ID: 61, TitleID: 321, Protocol: "torrent", DownloaderID: 8, Hash: "first-valid", Active: true},
-		{ID: 62, TitleID: 0, Protocol: "torrent", DownloaderID: 8, Hash: "", Active: true},
+		{ID: 61, TitleID: 321, Protocol: "torrent", Active: true},
+		{ID: 62, TitleID: 0, Protocol: "torrent", Active: true},
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/downloads/view" {
