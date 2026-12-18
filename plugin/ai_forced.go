@@ -221,7 +221,7 @@ func buildBraveQueries(input anomalyAssessmentInput) []string {
 		fmt.Sprintf("\"%s\" %sDVD Blu-ray track listing audio subtitle", title, year),
 	}
 	for _, lang := range unique {
-		queries = append(queries, fmt.Sprintf("\"%s\" %s%s audio subtitle track edition", title, year, lang))
+		queries = append(queries, fmt.Sprintf("\"%s\" %s%s audio subtitle track edition", title, year, languageSearchName(lang)))
 		if len(queries) >= 5 { break }
 	}
 	return queries
