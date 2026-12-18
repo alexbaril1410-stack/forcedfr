@@ -50,7 +50,8 @@ func TestGroqBraveAssessmentUsesSelectedLanguagesAndSources(t *testing.T) {
 		http:server.Client(), requestMu:&sync.Mutex{},
 	}
 	year := 2024
-	title := holyArrsTitleMetadata{ID:7, Name:"Example Film", Kind:"movie", Year:&year, OriginalLanguage:stringPointer("en")}
+	originalLanguage := "en"
+	title := holyArrsTitleMetadata{ID:7, Name:"Example Film", Kind:"movie", Year:&year, OriginalLanguage:&originalLanguage}
 	metadata := mediaMetadata{Container:"matroska", Tracks:[]mediaTrackMetadata{{Type:1},{Type:2,Language:"eng"}}}
 	policy := decisionPolicy{RequiredAudioLanguages:[]string{"de"}}
 	got, err := client.assess(context.Background(),title,"Example.Film.2024.1080p",metadata,policy,[]string{"Aucune piste audio en de n'est présente."})
@@ -82,7 +83,8 @@ func TestApplyAnomalyAssessment(t *testing.T) {
 }
 
 func TestBuildAnomalyInputUsesAllConfiguredLanguages(t *testing.T) {
-	title:=holyArrsTitleMetadata{Name:"Titre",OriginalLanguage:stringPointer("ja")}
+	originalLanguage := "ja"
+	title:=holyArrsTitleMetadata{Name:"Titre",OriginalLanguage:&originalLanguage}
 	metadata:=mediaMetadata{Tracks:[]mediaTrackMetadata{{Type:2,Language:"jpn"},{Type:17,Language:"deu",ForcedKnown:true,Forced:false}}}
 	policy:=decisionPolicy{RequiredAudioLanguages:[]string{"ja","en"},RequiredForcedSubtitleLanguages:[]string{"de"}}
 	got:=buildAnomalyAssessmentInput(title,"Release",metadata,policy,[]string{"missing"})
