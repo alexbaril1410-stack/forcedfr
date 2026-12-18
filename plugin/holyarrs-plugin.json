@@ -1,18 +1,18 @@
 {
   "id": "forced-detect",
   "name": "Forced Detect",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "author": "alexbaril1410-stack",
   "description": "Vérifie les sous-titres forcés des releases pendant leur téléchargement.",
   "long_description": "Forced Detect analyse progressivement les fichiers partiels pendant leur téléchargement, identifie les pistes de sous-titres, leurs langues et leurs indicateurs Forced, puis compare les résultats aux langues de sous-titres forcés sélectionnées dans HolyArrs. Lorsqu'une langue attendue est absente, il peut utiliser Brave Search puis Groq pour déterminer si cette absence est normale pour le titre et son édition. Les pistes audio sont totalement hors périmètre. Une réponse incertaine ou une erreur d'analyse entraîne une vérification, jamais un rejet automatique. HolyArrs conserve la maîtrise du téléchargement, du rejet et de la recherche d'une release de remplacement.",
   "how_it_works": [
-    "Autorisez en lecture seule les dossiers de téléchargement qBittorrent utilisés par le serveur.",
-    "Renseignez l'adresse et les identifiants de l'interface Web qBittorrent.",
-    "Sélectionnez dans HolyArrs les langues audio et les langues de sous-titres forcés attendues. Le contrôle suit ces langues, sans préférence imposée pour le français.",
-    "En cas de non-conformité détectée, Forced Detect peut rechercher des informations avec Brave Search puis demander à Groq si l'écart est normal pour cette édition. Une réponse incertaine déclenche une vérification.",
-    "HolyArrs reste responsable du téléchargement, du rejet et du choix de la release suivante. Le mode observe est activé par défaut ; le mode enforce applique uniquement les décisions validées par le moteur."
+    "Autorisez en lecture seule les dossiers de téléchargement utilisés par HolyArrs. Forced Detect ne lit que les fichiers situés dans ces volumes approuvés.",
+    "Le plugin identifie chaque téléchargement avec payload.data.download_id et utilise exclusivement l'API HolyArrs pour obtenir les détails, les fichiers et l'ordre des pièces. Aucune adresse ni aucun identifiant de client torrent n'est demandé.",
+    "Sélectionnez dans HolyArrs les langues de sous-titres forcés attendues. Seules les pistes de sous-titres et leurs indicateurs Forced sont évalués ; les pistes audio sont ignorées.",
+    "En cas de sous-titres forcés attendus absents, Forced Detect peut rechercher des informations avec Brave Search puis demander à Groq si l'absence est normale pour le titre et son édition. Une réponse incertaine déclenche une vérification.",
+    "HolyArrs reste responsable du téléchargement, du rejet et du choix de la release suivante. Le mode observe est activé par défaut ; le mode enforce applique uniquement les décisions validées."
   ],
-  "whats_new": "Version 0.1.5 : périmètre recentré exclusivement sur les sous-titres forcés ; suppression des critères et décisions liés aux pistes audio.",
+  "whats_new": "Version 0.1.6 : intégration native à l'API HolyArrs 1.4.0 ; identification par download_id ; accès aux fichiers et à l'ordre des pièces via HolyArrs, sans connexion directe au téléchargeur.",
   "category": "Tools",
   "developers": [
     "alexbaril1410-stack"
@@ -31,61 +31,61 @@
       {
         "name": "downloads",
         "mode": "read",
-        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "why": "Lire les fichiers partiels des téléchargements gérés par HolyArrs afin d'analyser leurs métadonnées de sous-titres.",
         "required": true
       },
       {
         "name": "downloads_2",
         "mode": "read",
-        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "why": "Lire les fichiers partiels des téléchargements gérés par HolyArrs afin d'analyser leurs métadonnées de sous-titres.",
         "required": false
       },
       {
         "name": "downloads_3",
         "mode": "read",
-        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "why": "Lire les fichiers partiels des téléchargements gérés par HolyArrs afin d'analyser leurs métadonnées de sous-titres.",
         "required": false
       },
       {
         "name": "downloads_4",
         "mode": "read",
-        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "why": "Lire les fichiers partiels des téléchargements gérés par HolyArrs afin d'analyser leurs métadonnées de sous-titres.",
         "required": false
       },
       {
         "name": "downloads_5",
         "mode": "read",
-        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "why": "Lire les fichiers partiels des téléchargements gérés par HolyArrs afin d'analyser leurs métadonnées de sous-titres.",
         "required": false
       },
       {
         "name": "downloads_6",
         "mode": "read",
-        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "why": "Lire les fichiers partiels des téléchargements gérés par HolyArrs afin d'analyser leurs métadonnées de sous-titres.",
         "required": false
       },
       {
         "name": "downloads_7",
         "mode": "read",
-        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "why": "Lire les fichiers partiels des téléchargements gérés par HolyArrs afin d'analyser leurs métadonnées de sous-titres.",
         "required": false
       },
       {
         "name": "downloads_8",
         "mode": "read",
-        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "why": "Lire les fichiers partiels des téléchargements gérés par HolyArrs afin d'analyser leurs métadonnées de sous-titres.",
         "required": false
       },
       {
         "name": "downloads_9",
         "mode": "read",
-        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "why": "Lire les fichiers partiels des téléchargements gérés par HolyArrs afin d'analyser leurs métadonnées de sous-titres.",
         "required": false
       },
       {
         "name": "downloads_10",
         "mode": "read",
-        "why": "Lire les fichiers partiels des téléchargements qBittorrent pour analyser leurs pistes et métadonnées.",
+        "why": "Lire les fichiers partiels des téléchargements gérés par HolyArrs afin d'analyser leurs métadonnées de sous-titres.",
         "required": false
       }
     ],
@@ -103,28 +103,6 @@
     ]
   },
   "settings": [
-    {
-      "key": "qbittorrent_url",
-      "label": "Adresse Web qBittorrent",
-      "type": "text",
-      "help": "Adresse HTTP ou HTTPS accessible depuis HolyArrs, avec son port si nécessaire."
-    },
-    {
-      "key": "qbittorrent_username",
-      "label": "Nom d'utilisateur qBittorrent",
-      "type": "text"
-    },
-    {
-      "key": "qbittorrent_path_mappings",
-      "label": "Correspondance des chemins qBittorrent",
-      "type": "text",
-      "help": "Facultatif si les chemins sont identiques. Une ligne par correspondance : chemin vu par qBittorrent=chemin autorisé dans le plugin. Exemple : /downloads=/chemin/autorise/downloads."
-    },
-    {
-      "key": "qbittorrent_password",
-      "label": "Mot de passe qBittorrent",
-      "type": "secret"
-    },
     {
       "key": "required_forced_subtitle_languages",
       "label": "Langues de sous-titres forcés obligatoires",
