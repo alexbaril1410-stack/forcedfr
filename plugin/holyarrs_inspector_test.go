@@ -35,7 +35,7 @@ func TestHolyArrsGrabInspectsForcedSubtitlesAndRestoresPieceOrder(t *testing.T) 
 		case "GET /api/v1/downloads/42/piece-order":
 			_ = json.NewEncoder(w).Encode(holyArrsPieceOrder{FirstLast:firstLast,Sequential:false})
 		case "PUT /api/v1/downloads/42/piece-order":
-			var body map[string]bool;if err:=json.NewDecoder(r.Body).Decode(&body);err!=nil { t.Fatal(err) };firstLast=body["first_last"]
+			var body map[string]bool;if err:=json.NewDecoder(r.Body).Decode(&body);err!=nil { t.Fatal(err) };if _,changed:=body["sequential"];changed { t.Error("plugin must not modify or restore sequential mode") };firstLast=body["first_last"]
 			_ = json.NewEncoder(w).Encode(holyArrsPieceOrder{FirstLast:firstLast,Sequential:false})
 		default:
 			t.Errorf("unexpected request %s %s",r.Method,r.URL.Path);http.NotFound(w,r)
