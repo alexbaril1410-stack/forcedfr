@@ -99,10 +99,10 @@ func ebmlFloat32Bytes(value float32) []byte {
 }
 
 
-func TestParseMatroskaMetadataAcceptsKnownSegmentLargerThanAvailablePrefix(t *testing.T) {
+func TestParseMatroskaMetadataAcceptsKnownSegmentWithCompleteSubtitleTrack(t *testing.T) {
 	track := ebmlElementBytes(0xAE,
-		ebmlElementBytes(0x83, []byte{2}),
-		ebmlElementBytes(0x86, []byte("A_AAC")),
+		ebmlElementBytes(0x83, []byte{17}),
+		ebmlElementBytes(0x86, []byte("S_TEXT/UTF8")),
 	)
 	tracks := ebmlElementBytes(0x1654AE6B, track)
 	// The segment declares 100 bytes, while this inspection prefix contains
@@ -113,7 +113,7 @@ func TestParseMatroskaMetadataAcceptsKnownSegmentLargerThanAvailablePrefix(t *te
 	if err != nil {
 		t.Fatalf("parseMatroskaMetadata() error = %v", err)
 	}
-	if len(got.Tracks) != 1 || got.Tracks[0].CodecID != "A_AAC" {
+	if len(got.Tracks) != 1 || got.Tracks[0].CodecID != "S_TEXT/UTF8" || got.Tracks[0].Type != 17 {
 		t.Fatalf("metadata = %+v", got)
 	}
 }
