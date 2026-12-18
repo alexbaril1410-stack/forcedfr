@@ -390,9 +390,10 @@ func evaluatePersistedMetadata(ctx context.Context, api *holyArrsClient, inspect
 	if decision.Status == decisionReject {
 		aiClient, clientErr := newGroqBraveClientFromEnvironment()
 		if clientErr != nil {
+			// Sans clés IA, conserver le constat déterministe : les critères
+			// sélectionnés restent la référence et l'IA est une couche facultative.
 			record.AIError = clientErr.Error()
-			decision.Status = decisionReview
-			decision.Reasons = append(decision.Reasons, "Une non-conformité a été détectée, mais l'analyse Groq/Brave est indisponible : "+clientErr.Error()+" Le téléchargement doit être vérifié.")
+			decision.Reasons = append(decision.Reasons, "Analyse Groq/Brave non configurée : le constat technique est conservé.")
 		} else {
 			assessment, assessErr := aiClient.assess(ctx, titleContext, record.ReleaseName, metadata, policy, decision.Reasons)
 			if assessErr != nil {
