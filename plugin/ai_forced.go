@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -143,12 +144,8 @@ func environmentSetting(key string) string {
 	return strings.TrimSpace(getenv("HOLYARRS_PLUGIN_SETTING_" + key))
 }
 
-var getenv = func(key string) string {
-	return strings.TrimSpace(strings.TrimSpace(getenvOS(key)))
-}
-
-var getenvOS = func(key string) string {
-	return lookupEnvironment(key)
+func environmentSetting(key string) string {
+	return strings.TrimSpace(os.Getenv("HOLYARRS_PLUGIN_SETTING_" + key))
 }
 
 func (c *groqBraveClient) assess(ctx context.Context, title holyArrsTitleMetadata, releaseName string, metadata mediaMetadata, policy decisionPolicy, anomalies []string) (forcedNeedAssessment, error) {
