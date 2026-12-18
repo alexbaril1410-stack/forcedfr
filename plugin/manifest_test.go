@@ -28,6 +28,7 @@ func TestManifestRequestsOnlyRequiredPluginPermissions(t *testing.T) {
 	sort.Strings(actions)
 	wantActions := []string{
 		"alerts.webhooks.send",
+		"downloads.change",
 		"downloads.control",
 		"downloads.delete",
 		"downloads.read",
