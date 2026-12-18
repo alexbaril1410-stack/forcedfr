@@ -25,7 +25,7 @@ func selectHolyArrsMainVideo(files []holyArrsTorrentFile) (holyArrsTorrentFile,e
 
 func ensureHolyArrsFirstLast(ctx context.Context,api *holyArrsClient,store *pieceOrderStore,id int64) (bool,error) {
 	if api==nil || store==nil { return false,fmt.Errorf("HolyArrs piece-order client or snapshot store is unavailable") }
-	if snapshot,ok:=store.get(id);ok {
+	if _,ok:=store.get(id);ok {
 		current,err:=api.pieceOrder(ctx,id);if err!=nil {
 			var apiErr *holyArrsAPIError;if errors.As(err,&apiErr) && (apiErr.StatusCode==404 || apiErr.StatusCode==409) { _=store.remove(id);return false,nil };return false,err
 		}
